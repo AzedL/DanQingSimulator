@@ -5,6 +5,7 @@ function random(probability: number) {
 }
 
 export function fluctuate(value: number, variance: number = 0) {
+  if (!variance) return value
   return value + (Math.random() - 0.5) * 2 * variance * value
 }
 

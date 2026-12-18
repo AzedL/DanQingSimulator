@@ -1,14 +1,15 @@
 import {
   Core,
+  JIAN_XIN_SHI_CARD_IDS,
   type CardId,
   type CardOptions,
   type CoreOptions,
-  type SkillUpgrade,
 } from '../../kernel'
 import { fixed } from '../../kernel/utils/math'
 import { calculateDps } from '../simulator/result'
 
 const MAX_CARD_LEVEL = 5
+const JIAN_XIN_SHI_ID_SET = new Set<CardId>(JIAN_XIN_SHI_CARD_IDS)
 
 export interface AutoMockInput {
   coreOptions: CoreOptions
@@ -17,8 +18,8 @@ export interface AutoMockInput {
   additionalValue: number
   maxCombinations: number
   topCount: number
-  skillCardId?: CardId
-  skillUpgrades?: SkillUpgrade[]
+  jianXinShiIds?: (CardId | undefined)[]
+  jianXinShiLevel?: number
 }
 
 export interface AutoMockItem {
@@ -56,19 +57,11 @@ export function buildAutoMockCards(
   const capacities = getCapacities(baseCards, targetCardIds)
   const combinations: CardOptions[][] = []
 
-  iterateDistributions(
-    capacities,
-    additionalValue,
-    (increments) => {
-      combinations.push(
-        applyIncrements(
-          baseCards,
-          targetCardIds,
-          increments,
-        ),
-      )
-    },
-  )
+  iterateDistributions(capacities, additionalValue, (increments) => {
+    combinations.push(
+      applyIncrements(baseCards, targetCardIds, increments),
+    )
+  })
 
   return combinations
 }
@@ -97,8 +90,8 @@ export function runAutoMockPartition(
     input.targetCardIds,
     input.additionalValue,
   )
-  const skillUpgrades = getSkillUpgrades(input)
-  const length = (generatedLength || 1) * skillUpgrades.length
+  const jianXinShiCandidates = getJianXinShiCandidates(input)
+  const length = (generatedLength || 1) * jianXinShiCandidates.length
 
   if (length > input.maxCombinations) {
     return { length, overflow: true, items: [] }
@@ -128,21 +121,21 @@ export function runAutoMockPartition(
   }
 
   let combinationIndex = 0
-  const simulateSkillUpgrades = (cards: CardOptions[]) => {
-    skillUpgrades.forEach((upgrade) => {
+  const simulateJianXinShi = (cards: CardOptions[]) => {
+    jianXinShiCandidates.forEach((jianXinShiId) => {
       const currentIndex = combinationIndex
       combinationIndex += 1
       if (currentIndex % workerCount !== workerIndex) return
 
       simulate(
-        applySkillUpgrade(cards, input.skillCardId, upgrade),
+        applyJianXinShi(cards, jianXinShiId, input.jianXinShiLevel ?? 0),
         currentIndex,
       )
     })
   }
 
   if (generatedLength === 0) {
-    simulateSkillUpgrades(input.coreOptions.cards)
+    simulateJianXinShi(input.coreOptions.cards)
     return { length, overflow: false, items }
   }
 
@@ -150,50 +143,42 @@ export function runAutoMockPartition(
     input.coreOptions.cards,
     input.targetCardIds,
   )
-  iterateDistributions(
-    capacities,
-    input.additionalValue,
-    (increments) => {
-      simulateSkillUpgrades(
-        applyIncrements(
-          input.coreOptions.cards,
-          input.targetCardIds,
-          increments,
-        ),
-      )
-    },
-  )
+  iterateDistributions(capacities, input.additionalValue, (increments) => {
+    simulateJianXinShi(
+      applyIncrements(
+        input.coreOptions.cards,
+        input.targetCardIds,
+        increments,
+      ),
+    )
+  })
 
   return { length, overflow: false, items }
 }
 
-function getSkillUpgrades(
+function getJianXinShiCandidates(
   input: AutoMockInput,
-): (SkillUpgrade | undefined)[] {
-  if (!input.skillCardId || !input.skillUpgrades?.length) {
+): (CardId | undefined)[] {
+  if (!input.jianXinShiIds?.length || (input.jianXinShiLevel ?? 0) <= 0) {
     return [undefined]
   }
-
-  const skill = input.coreOptions.cards.find(
-    (card) => card.id === input.skillCardId,
-  )
-  if (!skill || skill.level <= 0) return [undefined]
-
-  return [...new Set(input.skillUpgrades)]
+  return [...new Set(input.jianXinShiIds)]
 }
 
-function applySkillUpgrade(
+function applyJianXinShi(
   cards: CardOptions[],
-  skillCardId: CardId | undefined,
-  upgrade: SkillUpgrade | undefined,
+  jianXinShiId: CardId | undefined,
+  level: number,
 ) {
-  if (!skillCardId || !upgrade) return cards
-
-  return cards.map((card) =>
-    card.id === skillCardId
-      ? { ...card, upgrade }
-      : card,
+  const withoutJianXinShi = cards.filter(
+    (card) => !JIAN_XIN_SHI_ID_SET.has(card.id),
   )
+  if (!jianXinShiId || level <= 0) return withoutJianXinShi
+
+  const [first, ...rest] = withoutJianXinShi
+  return first
+    ? [first, { id: jianXinShiId, level }, ...rest]
+    : [{ id: jianXinShiId, level }]
 }
 
 export function mergeAutoMockResults(
@@ -225,10 +210,7 @@ function getCapacities(
     baseCards.map((card) => [card.id, card.level]),
   )
   return targetCardIds.map((id) =>
-    Math.max(
-      0,
-      MAX_CARD_LEVEL - (currentLevels.get(id) ?? 0),
-    ),
+    Math.max(0, MAX_CARD_LEVEL - (currentLevels.get(id) ?? 0)),
   )
 }
 
@@ -283,26 +265,23 @@ function iterateDistributions(
   visit(0, total)
 }
 
-function countDistributions(
-  capacities: number[],
-  total: number,
-) {
-  const counts = Array<number>(total + 1).fill(0)
+function countDistributions(capacities: number[], total: number) {
+  const maxTotal = capacities.reduce((sum, capacity) => sum + capacity, 0)
+  if (total > maxTotal) return 0
+
+  let counts = Array<number>(total + 1).fill(0)
   counts[0] = 1
 
   capacities.forEach((capacity) => {
     const next = Array<number>(total + 1).fill(0)
     counts.forEach((count, currentTotal) => {
       if (count === 0) return
-      const maxValue = Math.min(
-        capacity,
-        total - currentTotal,
-      )
+      const maxValue = Math.min(capacity, total - currentTotal)
       for (let value = 0; value <= maxValue; value += 1) {
         next[currentTotal + value] += count
       }
     })
-    counts.splice(0, counts.length, ...next)
+    counts = next
   })
 
   return counts[total]

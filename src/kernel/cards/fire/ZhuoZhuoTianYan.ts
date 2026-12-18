@@ -1,56 +1,64 @@
 import type { Core } from '../../core/Core'
 import { CooldownTime } from '../../utils/CooldownTime'
-import { handleProbability } from '../../utils/probability'
-import { RefreshableBuff } from '../../utils/RefreshableBuff'
-import { Card } from '../Card'
+import { RefreshablePeriodicEffect } from '../../utils/RefreshablePeriodicEffect'
+import { Card, type SkillCard } from '../Card'
 import { CARD_IDS } from '../cardIds'
-import { SKILL_UPGRADES } from '../skillUpgrades'
+import type { CuiHua } from '../jianxinshi/CuiHua'
+import type { GongMing } from '../jianxinshi/GongMing'
+import type { RongHuo } from '../jianxinshi/RongHuo'
 import { deductBaseDamageDuringCast, getCard } from '../shared'
-import type { MengHu } from './dq/MengHu'
+import type { BaoYanRanKong } from './ly/BaoYanRanKong'
+import type { ChiYanTianHuan } from './ly/ChiYanTianHuan'
 import type { LieHuoLiaoYuan } from './ly/LieHuoLiaoYuan'
-import type { LieYanFenShen } from './ly/LieYanFenShen'
+import type { ShenHuoBengFa } from './ly/ShenHuoBengFa'
 
-const DAMAGES = [105000, 105000, 105000, 105000, 105000, 168014]
+const DAMAGES = [167252, 167252, 167252, 167252, 167252, 325214]
+const LING_YUN_VALUES = [900, 900, 900, 900, 900, 1500]
 const CAST_DURATION = 5
+const BASE_COOLDOWN = 120
+const ACTIVATION_DAMAGE = 93628
+export const FIRE_ACTIVATION_INTERVAL = 2
+export const FIRE_ACTIVATION_DURATION = 10
 
-export class ZhuoZhuoTianYan extends Card {
+export class ZhuoZhuoTianYan extends Card implements SkillCard {
+  readonly isSkill = true as const
+  readonly baseCooldown = BASE_COOLDOWN
   declare private _cooldown: CooldownTime
-  declare private _damageBuff: RefreshableBuff
+  declare private _activation: RefreshablePeriodicEffect
 
   constructor(core: Core, level: number) {
     super(core, 'active', CARD_IDS.zhuoZhuoTianYan, '灼灼天炎', level)
   }
 
   protected init() {
-    this._cooldown = new CooldownTime(120, true)
-    this._damageBuff = new RefreshableBuff(this.core.queue, {
-      onStart: () => this.core.damage.addSkillBoost(0.12),
-      onEnd: () => this.core.damage.removeSkillBoost(0.12),
+    this._cooldown = new CooldownTime(BASE_COOLDOWN, true)
+    this._activation = new RefreshablePeriodicEffect(this.core.queue, {
+      onTick: () => this.settleActivationDamage(),
     })
-    this.addInitialInsight()
   }
 
-  get activationDamageBoost() {
-    return this.upgrade === SKILL_UPGRADES.benZhen && this.level >= 2 ? 0.1 : 0
+  reduceCooldown(time: number) {
+    this._cooldown.reduce(time)
   }
 
-  onActivation() {
-    if (this.upgrade === SKILL_UPGRADES.benZhen && this.level >= 3) {
-      this._damageBuff.refresh(5)
-    }
-  }
-
-  onResonanceDamage() {
-    if (this.upgrade !== SKILL_UPGRADES.lingTong || this.level < 1) return
-
-    const count = handleProbability(
-      0.1,
-      this.core.coreOptions.useRandom,
+  onActivate() {
+    const ring = getCard<ChiYanTianHuan>(
+      this.core,
+      CARD_IDS.chiYanTianHuan,
     )
-    if (!count) return
+    const interval = ring?.activationInterval ?? FIRE_ACTIVATION_INTERVAL
+    const duration = ring?.activationDuration ?? FIRE_ACTIVATION_DURATION
+    const times = duration / interval
+    const coveredRemainingTicks = this._activation.refresh(interval, times)
 
-    this.core.fire.add(18352 * count, count, '焚心')
-    if (this.level >= 3) this.core.damage.addInsight(count)
+    if (coveredRemainingTicks === 1) {
+      this.settleActivationDamage()
+    }
+
+    getCard<ShenHuoBengFa>(
+      this.core,
+      CARD_IDS.shenHuoBengFa,
+    )?.onActivation()
   }
 
   tick() {
@@ -60,12 +68,13 @@ export class ZhuoZhuoTianYan extends Card {
 
   private cast() {
     deductBaseDamageDuringCast(this.core, CAST_DURATION)
-    const insightMultiplier =
-      this.core.damage.consumeInsightMultiplier()
+    const insightMultiplier = this.core.damage.consumeInsightMultiplier()
     getCard<LieHuoLiaoYuan>(
       this.core,
       CARD_IDS.lieHuoLiaoYuan,
     )?.onSkillStart()
+    getCard<RongHuo>(this.core, CARD_IDS.rongHuo)?.onZhuoZhuoCast()
+
     this.settleDamage(0, insightMultiplier)
 
     for (let index = 1; index < DAMAGES.length; index++) {
@@ -83,32 +92,51 @@ export class ZhuoZhuoTianYan extends Card {
 
   private settleDamage(index: number, insightMultiplier: number) {
     const skillMultiplier =
-      this.upgrade === SKILL_UPGRADES.lingTong && this.level >= 2 ? 1.1 : 1
+      getCard<LieHuoLiaoYuan>(this.core, CARD_IDS.lieHuoLiaoYuan)
+        ?.skillDamageMultiplier ?? 1
+
     this.core.fire.add(
-      DAMAGES[index] * skillMultiplier * insightMultiplier,
+      DAMAGES[index] *
+        this.core.skillEfficiency *
+        skillMultiplier *
+        insightMultiplier,
       1,
       '灼灼天炎',
     )
-    getCard<LieYanFenShen>(
-      this.core,
-      CARD_IDS.lieYanFenShen,
-    )?.onSkillDamage()
-    if (this.upgrade === SKILL_UPGRADES.benZhen && this.level >= 1) {
-      getCard<MengHu>(this.core, CARD_IDS.mengHu)?.addFireValue(
-        index === DAMAGES.length - 1 ? 2000 : 600,
-      )
+
+    if (index === 0) {
+      getCard<GongMing>(this.core, CARD_IDS.gongMing)?.onSkillFirstDamage()
     }
+
+    this.core.addLingYunValue(LING_YUN_VALUES[index])
+    getCard<BaoYanRanKong>(
+      this.core,
+      CARD_IDS.baoYanRanKong,
+    )?.onSkillDamage()
+  }
+
+  private settleActivationDamage() {
+    getCard<ChiYanTianHuan>(
+      this.core,
+      CARD_IDS.chiYanTianHuan,
+    )?.onActivationDamage()
+
+    const shenHuoMultiplier =
+      getCard<ShenHuoBengFa>(this.core, CARD_IDS.shenHuoBengFa)
+        ?.activationDamageMultiplier ?? 1
+    const cuiHuaMultiplier =
+      getCard<CuiHua>(this.core, CARD_IDS.cuiHua)
+        ?.activationDamageMultiplier ?? 1
+
+    this.core.fire.add(
+      ACTIVATION_DAMAGE * shenHuoMultiplier * cuiHuaMultiplier,
+      1,
+      '天火激化',
+    )
   }
 
   reset() {
     this._cooldown.reset()
-    this._damageBuff.reset()
-    this.addInitialInsight()
-  }
-
-  private addInitialInsight() {
-    if (this.upgrade === SKILL_UPGRADES.lingTong && this.level >= 3) {
-      this.core.damage.addInsight(15)
-    }
+    this._activation.reset()
   }
 }

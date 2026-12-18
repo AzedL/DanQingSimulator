@@ -2,10 +2,11 @@ import InputField from '@/components/form/InputField'
 import lang from '@/lang/lang'
 
 interface Props {
-  burstDps: string
-  setBurstDps: (value: string) => void
   sustainedDps: string
   setSustainedDps: (value: string) => void
+  skillEfficiency: string
+  setSkillEfficiency: (value: string) => void
+  normalizeSkillEfficiency: () => void
 }
 
 export default function BasicConfigPanel(props: Props) {
@@ -17,17 +18,19 @@ export default function BasicConfigPanel(props: Props) {
       <div className="flex flex-wrap items-center justify-start gap-6">
         <div className="min-w-64 flex-1">
           <InputField
-            value={props.burstDps}
-            onChange={props.setBurstDps}
-            label={lang.burstDps}
+            value={props.sustainedDps}
+            onChange={props.setSustainedDps}
+            label={lang.sustainedDps}
             type="number"
           />
         </div>
         <div className="min-w-64 flex-1">
           <InputField
-            value={props.sustainedDps}
-            onChange={props.setSustainedDps}
-            label={lang.sustainedDps}
+            value={props.skillEfficiency}
+            onChange={props.setSkillEfficiency}
+            onBlur={props.normalizeSkillEfficiency}
+            label={lang.skillEfficiency}
+            suffix="%"
             type="number"
           />
         </div>

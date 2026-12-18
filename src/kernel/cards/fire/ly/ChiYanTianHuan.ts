@@ -1,16 +1,13 @@
 import type { Core } from '../../../core/Core'
-import { handleProbability } from '../../../utils/probability'
 import { Card } from '../../Card'
 import { CARD_IDS } from '../../cardIds'
 import {
-  MENG_HU_ACTIVATION_DURATION,
-  MENG_HU_ACTIVATION_INTERVAL,
-} from '../dq/MengHu'
-import type { XingHongJuYi } from '../dq/XingHongJuYi'
-import { getCard } from '../../shared'
-import { triggerFireResonance } from '../shared'
+  FIRE_ACTIVATION_DURATION,
+  FIRE_ACTIVATION_INTERVAL,
+} from '../ZhuoZhuoTianYan'
 
 const MULTIPLIER = [0, 1, 1.375, 1.75, 2.125, 2.5]
+const BASE_DAMAGE = 15587
 
 export class ChiYanTianHuan extends Card {
   declare private _damage: number
@@ -20,15 +17,15 @@ export class ChiYanTianHuan extends Card {
   }
 
   protected init() {
-    this._damage = 3080 * MULTIPLIER[this.level]
+    this._damage = BASE_DAMAGE * MULTIPLIER[this.level]
   }
 
   get activationInterval() {
-    return this.level >= 5 ? 1.5 : MENG_HU_ACTIVATION_INTERVAL
+    return this.level >= 5 ? 1.5 : FIRE_ACTIVATION_INTERVAL
   }
 
   get activationDuration() {
-    return this.level >= 5 ? 12 : MENG_HU_ACTIVATION_DURATION
+    return this.level >= 5 ? 12 : FIRE_ACTIVATION_DURATION
   }
 
   onActivationDamage() {
@@ -36,15 +33,6 @@ export class ChiYanTianHuan extends Card {
 
     for (let index = 0; index < triggerCount; index++) {
       this.core.fire.add(this._damage, 1, '赤焰天环')
-      triggerFireResonance(this.core)
-      const count = handleProbability(
-        0.2,
-        this.core.coreOptions.useRandom,
-      )
-      getCard<XingHongJuYi>(
-        this.core,
-        CARD_IDS.xingHongJuYi,
-      )?.addBurn(count)
     }
   }
 

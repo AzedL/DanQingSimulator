@@ -10,15 +10,14 @@ import {
 const options: CoreOptions = {
   cards: [],
   duration: 10,
-  burstDps: 0,
   sustainedDps: 100,
   useRandom: false,
 }
 
 const output: DamageOutput = {
   damageMap: {
-    '连锁闪电-本体': 600,
-    '连锁闪电-紫电螭吻': 400,
+    爆焰燃空: 600,
+    '爆焰燃空-5级': 400,
     本体伤害扣减: -200,
   },
   countMap: {},
@@ -42,8 +41,8 @@ describe('模拟结果转换', () => {
   it('生成总计和各伤害明细', () => {
     expect(buildDamageDetails(output, options)).toEqual([
       { key: 'total', damage: 800, dps: 80, proportion: 100 },
-      { key: '连锁闪电-本体', damage: 600, dps: 60, proportion: 75 },
-      { key: '连锁闪电-紫电螭吻', damage: 400, dps: 40, proportion: 50 },
+      { key: '爆焰燃空', damage: 600, dps: 60, proportion: 75 },
+      { key: '爆焰燃空-5级', damage: 400, dps: 40, proportion: 50 },
       { key: '本体伤害扣减', damage: -200, dps: -20, proportion: -25 },
     ])
   })
@@ -51,7 +50,7 @@ describe('模拟结果转换', () => {
   it('按伤害名称第一段合并同名伤害', () => {
     const detail = buildDamageDetails(output, options)
     expect(mergeDamageDetails(detail)).toContainEqual({
-      key: '连锁闪电',
+      key: '爆焰燃空',
       damage: 1000,
       dps: 100,
       proportion: 125,

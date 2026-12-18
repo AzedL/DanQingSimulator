@@ -1,24 +1,21 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import AutoMockSettingsDialog from '@/components/dialogs/AutoMockSettingsDialog'
+import ChangelogDialog from '@/components/dialogs/ChangelogDialog'
 import BasicConfigPanel from '@/components/panels/BasicConfigPanel'
 import CardLoadoutPanel from '@/components/panels/CardLoadoutPanel'
 import ResultPanel from '@/components/panels/ResultPanel'
 import SimulationControlPanel from '@/components/panels/SimulationControlPanel'
-import AutoMockSettingsDialog from '@/components/dialogs/AutoMockSettingsDialog'
-import ChangelogDialog from '@/components/dialogs/ChangelogDialog'
+import { mergeAutoMockCardIds } from '@/features/autoMock/autoMockSettings'
+import { useAutoMock } from '@/features/autoMock/useAutoMock'
+import { APP_VIEW_DEFAULTS } from '@/features/config/simulatorDefaults'
 import {
-  danQingLevelValues,
-  danQingList,
   cardGroups,
   lingYunLevelValues,
   lingYunList,
+  resolveAutoMockJianXinShiIds,
   tabValues,
-  resolveAutoMockSkillUpgrades,
-  skillCardIds,
 } from '@/features/config/simulatorUi'
-import { useAutoMock } from '@/features/autoMock/useAutoMock'
-import { mergeAutoMockCardIds } from '@/features/autoMock/autoMockSettings'
-import { APP_VIEW_DEFAULTS } from '@/features/config/simulatorDefaults'
 import { useSimulation } from '@/features/simulator/useSimulation'
 import type { CardId } from '@/kernel'
 import { updatedAt } from '@/lang/changelog'
@@ -35,9 +32,12 @@ function shouldShowChangelog() {
 
 function App() {
   const simulation = useSimulation()
-  const [autoMockWhitelistEnabled, setAutoMockWhitelistEnabled] = useState(false)
+  const [autoMockWhitelistEnabled, setAutoMockWhitelistEnabled] =
+    useState(false)
   const [autoMockSettingsOpen, setAutoMockSettingsOpen] = useState(false)
-  const [autoMockWhitelistCardIds, setAutoMockWhitelistCardIds] = useState<CardId[]>([])
+  const [autoMockWhitelistCardIds, setAutoMockWhitelistCardIds] = useState<
+    CardId[]
+  >([])
   const [changelogOpen, setChangelogOpen] = useState(shouldShowChangelog)
 
   useEffect(() => {
@@ -47,37 +47,43 @@ function App() {
       localStorage.setItem(CHANGELOG_STORAGE_KEY, updatedAt)
     } catch {}
   }, [changelogOpen])
+
   const groupAutoMockCardIds = lingYunList
-    .filter((card) => card.group === simulation.simulationConfig.autoMockGroup)
+    .filter(
+      (card) => card.group === simulation.simulationConfig.autoMockGroup,
+    )
     .map((card) => card.value)
-  const autoMockCardIds = mergeAutoMockCardIds(groupAutoMockCardIds, autoMockWhitelistEnabled, autoMockWhitelistCardIds)
+  const autoMockCardIds = mergeAutoMockCardIds(
+    groupAutoMockCardIds,
+    autoMockWhitelistEnabled,
+    autoMockWhitelistCardIds,
+  )
+  const autoMockJianXinShiIds = resolveAutoMockJianXinShiIds(
+    simulation.simulationConfig.autoMockJianXinShi,
+    simulation.simulationConfig.autoMockGroup,
+    simulation.simulationConfig.jianXinShiLevel,
+  )
   const autoMock = useAutoMock(
     simulation.coreOptions,
     autoMockCardIds,
     simulation.simulationConfig.availableTianGongValue,
     autoMockWhitelistEnabled,
-    skillCardIds[simulation.simulationConfig.autoMockGroup],
-    resolveAutoMockSkillUpgrades(
-      simulation.simulationConfig.autoMockSkillUpgrade,
-    ),
+    autoMockJianXinShiIds,
+    simulation.simulationConfig.jianXinShiLevel,
   )
 
-  const [currentTabResult, setCurrentTabResult] = useState(APP_VIEW_DEFAULTS.currentTabResult)
-  const danQingCost = simulation.cardsConfig.danQingCards.reduce(
-    (total, card) => total + (danQingList.find((option) => option.value === card.id)?.cost ?? 0),
-    0,
+  const [currentTabResult, setCurrentTabResult] = useState(
+    APP_VIEW_DEFAULTS.currentTabResult,
   )
   const lingYunCount = simulation.cardsConfig.lingYunCards.reduce(
     (total, card) => total + (card.id ? card.level : 0),
     0,
   )
-  const danQingQuickGroups = cardGroups.map((label) => ({
-    label,
-    ids: danQingList.filter((option) => option.group === label).map((option) => option.value),
-  }))
   const lingYunQuickGroups = cardGroups.map((label) => ({
     label,
-    ids: lingYunList.filter((option) => option.group === label).map((option) => option.value),
+    ids: lingYunList
+      .filter((option) => option.group === label)
+      .map((option) => option.value),
   }))
 
   function handleExecute() {
@@ -98,44 +104,27 @@ function App() {
 
       <div className="mt-6 grid w-full items-start gap-6 lg:grid-cols-2">
         <CardLoadoutPanel
-          title="丹青绘灵"
-          addLabel="添加丹青"
-          theme="danQing"
-          cards={simulation.cardsConfig.danQingCards}
-          currentValue={danQingCost}
-          maxValue={15}
-          quickGroups={danQingQuickGroups}
-          maxQuickLevel={6}
-          levelValues={danQingLevelValues}
-          getCardList={(id) => simulation.cardsConfig.getDanQingList(id, danQingList)}
-          handleAdd={simulation.cardsConfig.addDanQing}
-          handleDelete={simulation.cardsConfig.deleteDanQing}
-          handleCardChange={simulation.cardsConfig.changeDanQing}
-          handleLevelChange={simulation.cardsConfig.changeDanQingLevel}
-          handleGroupSelect={simulation.cardsConfig.selectDanQingGroup}
-          handleAllLevelChange={simulation.cardsConfig.changeAllDanQingLevels}
-        />
-
-        <CardLoadoutPanel
           title="天工机巧"
           addLabel="添加天工"
-          theme="lingYun"
           cards={simulation.cardsConfig.lingYunCards}
           currentValue={lingYunCount}
+          canAdd={simulation.cardsConfig.lingYunCards.length < lingYunList.length}
           quickGroups={lingYunQuickGroups}
           maxQuickLevel={5}
           levelValues={lingYunLevelValues}
-          getCardList={(id) => simulation.cardsConfig.getLingYunList(id, lingYunList)}
+          getCardList={(id) =>
+            simulation.cardsConfig.getLingYunList(id, lingYunList)
+          }
           handleAdd={simulation.cardsConfig.addLingYun}
           handleDelete={simulation.cardsConfig.deleteLingYun}
           handleCardChange={simulation.cardsConfig.changeLingYun}
           handleLevelChange={simulation.cardsConfig.changeLingYunLevel}
           handleGroupSelect={simulation.cardsConfig.selectLingYunGroup}
-          handleAllLevelChange={simulation.cardsConfig.changeAllLingYunLevels}
+          handleAllLevelChange={
+            simulation.cardsConfig.changeAllLingYunLevels
+          }
         />
-      </div>
 
-      <div className="mt-6 w-full">
         <SimulationControlPanel
           currentTab={simulation.simulationConfig.currentTab}
           setCurrentTab={simulation.simulationConfig.setCurrentTab}
@@ -143,12 +132,18 @@ function App() {
           isAutoMock={simulation.simulationConfig.isAutoMock}
           skillGroup={simulation.simulationConfig.skillGroup}
           setSkillGroup={simulation.simulationConfig.setSkillGroup}
-          skillUpgrade={simulation.simulationConfig.skillUpgrade}
-          autoMockSkillUpgrade={simulation.simulationConfig.autoMockSkillUpgrade}
-          skillUpgradeLevel={simulation.simulationConfig.skillUpgradeLevel}
-          setSkillUpgrade={simulation.simulationConfig.setSkillUpgrade}
-          setAutoMockSkillUpgrade={simulation.simulationConfig.setAutoMockSkillUpgrade}
-          setSkillUpgradeLevel={simulation.simulationConfig.setSkillUpgradeLevel}
+          jianXinShi={simulation.simulationConfig.jianXinShi}
+          autoMockJianXinShi={
+            simulation.simulationConfig.autoMockJianXinShi
+          }
+          jianXinShiLevel={simulation.simulationConfig.jianXinShiLevel}
+          setJianXinShi={simulation.simulationConfig.setJianXinShi}
+          setAutoMockJianXinShi={
+            simulation.simulationConfig.setAutoMockJianXinShi
+          }
+          setJianXinShiLevel={
+            simulation.simulationConfig.setJianXinShiLevel
+          }
           duration={simulation.simulationConfig.duration}
           setDuration={simulation.simulationConfig.setDuration}
           useRandom={simulation.simulationConfig.useRandom}
@@ -156,10 +151,18 @@ function App() {
           autoMockGroup={simulation.simulationConfig.autoMockGroup}
           setAutoMockGroup={simulation.simulationConfig.setAutoMockGroup}
           selectedTianGongValue={lingYunCount}
-          availableTianGongValue={simulation.simulationConfig.availableTianGongValue}
-          setAvailableTianGongValue={simulation.simulationConfig.setAvailableTianGongValue}
+          availableTianGongValue={
+            simulation.simulationConfig.availableTianGongValue
+          }
+          setAvailableTianGongValue={
+            simulation.simulationConfig.setAvailableTianGongValue
+          }
           onOpenAutoMockSettings={() => setAutoMockSettingsOpen(true)}
-          isExecuting={simulation.simulationConfig.isAutoMock ? autoMock.isAutoMockRunning : false}
+          isExecuting={
+            simulation.simulationConfig.isAutoMock
+              ? autoMock.isAutoMockRunning
+              : false
+          }
           onExecute={handleExecute}
         />
       </div>
@@ -172,16 +175,21 @@ function App() {
         setMergeSameNameDamage={simulation.setMergeSameNameDamage}
         mockResult={simulation.mockResult}
         autoMockLengthOverflow={autoMock.autoMockLengthOverflow}
+        autoMockError={autoMock.autoMockError}
         autoMockCurrent={autoMock.autoMockCurrent}
         setAutoMockCurrent={autoMock.setAutoMockCurrent}
         autoMockResult={autoMock.autoMockResult}
-        autoMockDanQingCombination={autoMock.autoMockDanQingCombination}
-        onAutoMockResultDoubleClick={(cards, skillGroup, skillUpgrade, skillUpgradeLevel) => {
+        onAutoMockResultDoubleClick={(
+          cards,
+          skillGroup,
+          jianXinShi,
+          jianXinShiLevel,
+        ) => {
           simulation.applyAutoMockResult(
             cards,
             skillGroup,
-            skillUpgrade,
-            skillUpgradeLevel,
+            jianXinShi,
+            jianXinShiLevel,
           )
           setCurrentTabResult('mock')
         }}
@@ -207,7 +215,10 @@ function App() {
         setWhitelistCardIds={setAutoMockWhitelistCardIds}
       />
 
-      <ChangelogDialog open={changelogOpen} onClose={() => setChangelogOpen(false)} />
+      <ChangelogDialog
+        open={changelogOpen}
+        onClose={() => setChangelogOpen(false)}
+      />
     </div>
   )
 }

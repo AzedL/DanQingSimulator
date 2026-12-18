@@ -4,13 +4,12 @@ import {
   TIAN_GONG_CARD_IDS,
   TIAN_GONG_DAMAGE_BOOST_PER_LEVEL,
 } from '.'
-import type { CardId } from './cardIds'
+import { CARD_IDS, type CardId } from './cardIds'
 
 function createCore(id: CardId, level: number) {
   return new Core({
     cards: [{ id, level }],
     duration: 1,
-    burstDps: 0,
     sustainedDps: 0,
     useRandom: false,
   })
@@ -40,7 +39,6 @@ describe('天工本系增伤', () => {
         { id: secondId, level: 5 },
       ],
       duration: 1,
-      burstDps: 0,
       sustainedDps: 0,
       useRandom: false,
     })
@@ -61,5 +59,26 @@ describe('天工本系增伤', () => {
     expect(core.damage.output().damageMap['天火伤害']).toBeCloseTo(
       100 * (1 + 3 * TIAN_GONG_DAMAGE_BOOST_PER_LEVEL),
     )
+  })
+
+  it('getCards 忽略 level 为 0 的机巧石和匠心石，保留 level 为 0 的灵蕴技能', () => {
+    const core = new Core({
+      cards: [
+        { id: CARD_IDS.qingWuFuSheng, level: 0 },
+        { id: CARD_IDS.muYinQingLing, level: 0 },
+        { id: CARD_IDS.huanLing, level: 0 },
+      ],
+      duration: 12,
+      sustainedDps: 0,
+      useRandom: false,
+    })
+
+    expect(core.cardsMap.has(CARD_IDS.qingWuFuSheng)).toBe(true)
+    expect(core.cardsMap.has(CARD_IDS.muYinQingLing)).toBe(false)
+    expect(core.cardsMap.has(CARD_IDS.huanLing)).toBe(false)
+
+    core.exec()
+    // 0 级木引青灵被过滤，青芜浮生自带木引青灵仍按 1 倍 7648 正常造成 10 次伤害
+    expect(core.damage.output().damageMap['木引青灵']).toBe(7648 * 10)
   })
 })

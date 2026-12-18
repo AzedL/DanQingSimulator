@@ -1,30 +1,36 @@
 import type { Core } from '../../core/Core'
 import { CooldownTime } from '../../utils/CooldownTime'
-import { handleProbability } from '../../utils/probability'
-import { Card } from '../Card'
+import { StackedEffect } from '../../utils/StackedEffect'
+import { Card, type SkillCard } from '../Card'
 import { CARD_IDS } from '../cardIds'
-import { SKILL_UPGRADES } from '../skillUpgrades'
+import type { CuiHua } from '../jianxinshi/CuiHua'
+import type { GongMing } from '../jianxinshi/GongMing'
 import { deductBaseDamageDuringCast, getCard } from '../shared'
-import {
-  DEFAULT_FU_MU_DAMAGE,
-  type FuMuZhangFeng,
-} from './ly/FuMuZhangFeng'
-import type { LieDiBeng } from './ly/LieDiBeng'
+import type { BiTengFuLing } from './ly/BiTengFuLing'
+import type { FuMuZhangFeng } from './ly/FuMuZhangFeng'
 import type { MuYinQingLing } from './ly/MuYinQingLing'
-import type { ShenMuTouLingYun } from './ly/ShenMuTouLingYun'
 
-const DAMAGE = 279564
-const ATTACK_DAMAGE = 36667
+const SHOCKWAVE_DAMAGE = 194322
+const SPIRIT_BASE_DAMAGE = 7648
+const SPIRIT_LING_YUN_VALUE = 50
+const SPIRIT_COUNT = 2
+const SPIRIT_FIRST_ATTACK_DELAY = 1
+const SPIRIT_ATTACK_INTERVAL = 2.2
 const CAST_DURATION = 2
-const COOLDOWN = 120
-const TOTAL_COOLDOWN = COOLDOWN + CAST_DURATION
-const ECHO_DURATION_BONUS = 5
-type SummonType = 'paper' | 'tree' | 'spirit'
+const BASE_COOLDOWN = 120
+const TOTAL_COOLDOWN = BASE_COOLDOWN + CAST_DURATION
+const ACTIVATION_DOT_DAMAGE = 36608
+const ACTIVATION_BLOOM_DAMAGE = 51532
+const ACTIVATION_DURATION = 6
 
-export class QingWuFuSheng extends Card {
+export class QingWuFuSheng extends Card implements SkillCard {
+  readonly isSkill = true as const
+  readonly baseCooldown = BASE_COOLDOWN
   declare private _cooldown: CooldownTime
-  declare private _summons: Record<SummonType, number>
   declare private _isFirstCast: boolean
+  declare private _isCasting: boolean
+  declare private _activation: StackedEffect
+  declare private _bloom: StackedEffect
 
   constructor(core: Core, level: number) {
     super(core, 'active', CARD_IDS.qingWuFuSheng, '青芜浮生', level)
@@ -32,75 +38,47 @@ export class QingWuFuSheng extends Card {
 
   protected init() {
     this._isFirstCast = true
+    this._isCasting = false
     this._cooldown = new CooldownTime(TOTAL_COOLDOWN, true)
-    this._summons = { paper: 0, tree: 0, spirit: 0 }
+    this._activation = new StackedEffect(this.core.queue, {
+      interval: 1,
+      duration: ACTIVATION_DURATION,
+      onTick: (layers) => {
+        this.core.wood.add(
+          ACTIVATION_DOT_DAMAGE * this.activationDamageMultiplier * layers,
+          1,
+          '苍木激化',
+        )
+      },
+    })
+    this._bloom = new StackedEffect(this.core.queue, {
+      interval: 2,
+      duration: ACTIVATION_DURATION,
+      onTick: (layers) => {
+        this.core.wood.add(
+          ACTIVATION_BLOOM_DAMAGE *
+            this.activationDamageMultiplier *
+            layers,
+          1,
+          '苍木激化-绽放',
+        )
+        getCard<FuMuZhangFeng>(
+          this.core,
+          CARD_IDS.fuMuZhangFeng,
+        )?.onBloom()
+      },
+    })
   }
 
-  get summonDurationMultiplier() {
-    return this.upgrade === SKILL_UPGRADES.lingTong && this.level >= 1 ? 1.2 : 1
+  reduceCooldown(time: number) {
+    if (this._isCasting) return
+    this._cooldown.reduce(time)
   }
 
-  get summonAttackBonus() {
-    return this.upgrade === SKILL_UPGRADES.lingTong && this.level >= 1 ? 1 : 0
-  }
-
-  get treeSkillDamageMultiplier() {
-    return this.upgrade === SKILL_UPGRADES.lingTong && this.level >= 2 ? 1.1 : 1
-  }
-
-  get bloomDamageBoost() {
-    return this.upgrade === SKILL_UPGRADES.benZhen && this.level >= 2 ? 0.1 : 0
-  }
-
-  get echoDurationBonus() {
-    return this.upgrade === SKILL_UPGRADES.lingTong && this.level >= 3
-      ? ECHO_DURATION_BONUS
-      : 0
-  }
-
-  get echoDamageMultiplier() {
-    if (this.upgrade !== SKILL_UPGRADES.lingTong || this.level < 3) return 1
-
-    const types = Object.values(this._summons).filter(
-      (count) => count > 0,
-    ).length
-    return 1 + types * 0.1
-  }
-
-  onPulse() {
-    if (this.upgrade !== SKILL_UPGRADES.benZhen || this.level < 1) return
-
-    const count = handleProbability(
-      0.1,
-      this.core.coreOptions.useRandom,
-    )
-    if (!count) return
-
-    const plague = getCard<FuMuZhangFeng>(
-      this.core,
-      CARD_IDS.fuMuZhangFeng,
-    )
-    if (plague) {
-      plague.onPulse(count)
-    } else {
-      this.core.wood.add(
-        DEFAULT_FU_MU_DAMAGE * count,
-        count,
-        '腐木瘴风',
-      )
-    }
-  }
-
-  beginSummon(type: SummonType) {
-    if (this.upgrade !== SKILL_UPGRADES.lingTong || this.level < 3) return
-    this._summons[type]++
-  }
-
-  expireSummon(type: SummonType, delay: number) {
-    if (this.upgrade !== SKILL_UPGRADES.lingTong || this.level < 3) return
-    this.core.queue.enqueue(() => {
-      this._summons[type]--
-    }, delay)
+  onActivate() {
+    // Note: 木引青灵当前存在无法由苍木激化召唤的 Bug（Bug #2），故此处不召唤木引青灵。
+    this._activation.add()
+    this._bloom.add()
   }
 
   tick() {
@@ -108,19 +86,18 @@ export class QingWuFuSheng extends Card {
     this._cooldown.tick()
   }
 
-  reduceCooldown(time: number) {
-    this._cooldown.tick(time)
+  private get activationDamageMultiplier() {
+    const plagueMultiplier =
+      getCard<FuMuZhangFeng>(this.core, CARD_IDS.fuMuZhangFeng)
+        ?.activationDamageMultiplier ?? 1
+    const cuiHuaMultiplier =
+      getCard<CuiHua>(this.core, CARD_IDS.cuiHua)
+        ?.activationDamageMultiplier ?? 1
+    return plagueMultiplier * cuiHuaMultiplier
   }
 
   private cast() {
-    const insightMultiplier =
-      this.core.damage.consumeInsightMultiplier()
-    if (this.upgrade === SKILL_UPGRADES.benZhen && this.level >= 3) {
-      getCard<ShenMuTouLingYun>(
-        this.core,
-        CARD_IDS.shenMuTou_ly,
-      )?.triggerFixed()
-    }
+    const insightMultiplier = this.core.damage.consumeInsightMultiplier()
 
     if (this._isFirstCast) {
       this._isFirstCast = false
@@ -129,57 +106,58 @@ export class QingWuFuSheng extends Card {
       return
     }
 
+    this._isCasting = true
     deductBaseDamageDuringCast(this.core, CAST_DURATION)
     this.core.queue.enqueue(() => {
+      this._isCasting = false
       this.completeCast(insightMultiplier)
     }, CAST_DURATION)
   }
 
   private completeCast(insightMultiplier: number) {
-    this.beginSummon('tree')
-    getCard<MuYinQingLing>(
+    this.core.wood.add(
+      SHOCKWAVE_DAMAGE * this.core.skillEfficiency * insightMultiplier,
+      1,
+      '青芜浮生',
+    )
+    getCard<GongMing>(this.core, CARD_IDS.gongMing)?.onSkillFirstDamage()
+    getCard<BiTengFuLing>(
+      this.core,
+      CARD_IDS.biTengFuLing,
+    )?.onSkillShockwave()
+    getCard<FuMuZhangFeng>(
+      this.core,
+      CARD_IDS.fuMuZhangFeng,
+    )?.onSkillShockwave()
+
+    this.summonSpirits()
+  }
+
+  private summonSpirits() {
+    const spiritCard = getCard<MuYinQingLing>(
       this.core,
       CARD_IDS.muYinQingLing,
-    )?.onSkillCastCompleted()
+    )
+    const damage =
+      SPIRIT_BASE_DAMAGE * (spiritCard?.damageMultiplier ?? 1)
+    const attacksPerSpirit = spiritCard?.attacksPerSpirit ?? 5
 
-    this.core.queue.enqueue(() => {
-      this.core.wood.add(
-        DAMAGE * this.treeSkillDamageMultiplier * insightMultiplier,
-        1,
-        '青芜浮生',
-      )
-
-      const collapse = getCard<LieDiBeng>(
-        this.core,
-        CARD_IDS.lieDiBeng,
-      )
-      collapse?.onAttackStarted()
-      getCard<FuMuZhangFeng>(
-        this.core,
-        CARD_IDS.fuMuZhangFeng,
-      )?.onSkillDamageSettled()
-      const firstAttackIndex = collapse ? 2 : 1
-      const lastAttackIndex = 6 + this.summonAttackBonus
-      for (let index = firstAttackIndex; index <= lastAttackIndex; index++) {
-        this.core.queue.enqueue(() => {
-          this.core.wood.add(
-            ATTACK_DAMAGE * this.treeSkillDamageMultiplier,
-            1,
-            '青芜浮生 · 攻击',
-          )
-          collapse?.onSummonAttack()
-        }, index * 3)
-      }
-      this.expireSummon(
-        'tree',
-        20 * this.summonDurationMultiplier - 2,
-      )
-    }, 2)
+    for (let attack = 0; attack < attacksPerSpirit; attack++) {
+      this.core.queue.enqueue(() => {
+        for (let spirit = 0; spirit < SPIRIT_COUNT; spirit++) {
+          this.core.wood.add(damage, 1, '木引青灵')
+          this.core.addLingYunValue(SPIRIT_LING_YUN_VALUE)
+          spiritCard?.onSpiritAttack()
+        }
+      }, SPIRIT_FIRST_ATTACK_DELAY + attack * SPIRIT_ATTACK_INTERVAL)
+    }
   }
 
   reset() {
     this._isFirstCast = true
+    this._isCasting = false
     this._cooldown.reset()
-    this._summons = { paper: 0, tree: 0, spirit: 0 }
+    this._activation.reset()
+    this._bloom.reset()
   }
 }

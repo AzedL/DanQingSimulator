@@ -1,25 +1,23 @@
+import { CARD_IDS } from '../../kernel'
 import {
-  AUTO_MOCK_SKILL_UPGRADES,
-  type AutoMockSkillUpgrade,
+  AUTO_MOCK_JIAN_XIN_SHI,
+  type AutoMockJianXinShiSelection,
   type CardGroup,
+  type ManualJianXinShiSelection,
   type SimulatorTab,
 } from './simulatorUi'
-import {
-  SKILL_UPGRADES,
-  type SkillUpgrade,
-} from '../../kernel'
 
 export interface BasicConfigDefaults {
-  burstDps: string
   sustainedDps: string
+  skillEfficiency: string
 }
 
 export interface SimulationConfigDefaults {
   currentTab: SimulatorTab
   skillGroup: CardGroup
-  skillUpgrade: SkillUpgrade
-  skillUpgradeLevel: number
-  autoMockSkillUpgrade: AutoMockSkillUpgrade
+  jianXinShi: ManualJianXinShiSelection
+  jianXinShiLevel: number
+  autoMockJianXinShi: AutoMockJianXinShiSelection
   duration: string
   useRandom: boolean
   autoMockGroup: CardGroup
@@ -33,16 +31,16 @@ export interface AppViewDefaults {
 export const AUTO_MOCK_MAX_COMBINATIONS = 99999
 export const AUTO_MOCK_TOP_RESULT_COUNT = 20
 export const BASIC_CONFIG_DEFAULTS: BasicConfigDefaults = {
-  burstDps: '0',
   sustainedDps: '0',
+  skillEfficiency: '25',
 }
 
 export const SIMULATION_CONFIG_DEFAULTS: SimulationConfigDefaults = {
   currentTab: 'autoMock',
   skillGroup: '天火',
-  skillUpgrade: SKILL_UPGRADES.benZhen,
-  skillUpgradeLevel: 3,
-  autoMockSkillUpgrade: AUTO_MOCK_SKILL_UPGRADES.both,
+  jianXinShi: CARD_IDS.rongHuo,
+  jianXinShiLevel: 3,
+  autoMockJianXinShi: AUTO_MOCK_JIAN_XIN_SHI.recommended,
   duration: '510',
   useRandom: false,
   autoMockGroup: '天火',

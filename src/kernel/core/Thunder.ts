@@ -9,7 +9,7 @@ export class Thunder {
   }
 
   add(damage: number, count: number, ...keys: string[]) {
-    const value = damage * (1 + this._damage.boost) * (1 + this._boost)
+    const value = damage * this._damage.boostMultiplier * (1 + this._boost)
     this._damage.add(value, count, ...keys)
   }
 

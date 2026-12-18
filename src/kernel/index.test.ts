@@ -13,7 +13,6 @@ describe('kernel 公共入口', () => {
     const options: CoreOptions = {
       cards: [{ id: cardId, level: 0 }],
       duration: 1,
-      burstDps: 0,
       sustainedDps: 0,
       useRandom: false,
     }
@@ -22,6 +21,6 @@ describe('kernel 公共入口', () => {
     core.exec()
     const output: DamageOutput = core.damage.output()
 
-    expect(output.damageMap['灼灼天炎']).toBe(105000)
+    expect(output.damageMap['灼灼天炎']).toBe(167252)
   })
 })

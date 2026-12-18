@@ -1,141 +1,155 @@
 import type { Core } from '../core/Core'
 import type { Card, CardId } from './Card'
 import { CARD_IDS } from './cardIds'
-import { ErWeiYaoHu } from './fire/dq/ErWeiYaoHu'
-import { LiuWeiMoHu } from './fire/dq/LiuWeiMoHu'
-import { MengHu } from './fire/dq/MengHu'
-import { SuiShou } from './fire/dq/SuiShou'
-import { XingHongJuYi } from './fire/dq/XingHongJuYi'
+import { ZhuoZhuoTianYan } from './fire/ZhuoZhuoTianYan'
+import { BaoYanRanKong } from './fire/ly/BaoYanRanKong'
 import { ChiYanTianHuan } from './fire/ly/ChiYanTianHuan'
 import { LieHuoLiaoYuan } from './fire/ly/LieHuoLiaoYuan'
-import { LieYanFenShen } from './fire/ly/LieYanFenShen'
+import { LieYanTuXi } from './fire/ly/LieYanTuXi'
 import { ShenHuoBengFa } from './fire/ly/ShenHuoBengFa'
-import { TianHuoYunXing } from './fire/ly/TianHuoYunXing'
-import { ZhuoZhuoTianYan } from './fire/ZhuoZhuoTianYan'
 import { NingBingShuangHua } from './ice/NingBingShuangHua'
-import { QiHao } from './ice/dq/QiHao'
-import { ShangGuanCe } from './ice/dq/ShangGuanCe'
-import { WenMin } from './ice/dq/WenMin'
-import { YanHong } from './ice/dq/YanHong'
-import { ZuoGui } from './ice/dq/ZuoGui'
+import { HanBingFengBao } from './ice/ly/HanBingFengBao'
 import { HanChaoBingYong } from './ice/ly/HanChaoBingYong'
-import { HanJingCi } from './ice/ly/HanJingCi'
 import { LinShuangHanYong } from './ice/ly/LinShuangHanYong'
 import { ShuangCiHanYu } from './ice/ly/ShuangCiHanYu'
 import { ShuangHanPoLie } from './ice/ly/ShuangHanPoLie'
+import { CuiHua } from './jianxinshi/CuiHua'
+import { DongCha } from './jianxinshi/DongCha'
+import { GongMing } from './jianxinshi/GongMing'
+import { HuanLing } from './jianxinshi/HuanLing'
+import { LeiJue } from './jianxinshi/LeiJue'
+import { RongHuo } from './jianxinshi/RongHuo'
+import { ShuangXue } from './jianxinshi/ShuangXue'
+import { ZhanFang } from './jianxinshi/ZhanFang'
 import { LeiYouLingGuang } from './thunder/LeiYouLingGuang'
-import { LeiPoJing } from './thunder/dq/LeiPoJing'
-import { LianLeiBi } from './thunder/dq/LianLeiBi'
-import { YinLeiFan } from './thunder/dq/YinLeiFan'
-import { ZiDianChiWen } from './thunder/dq/ZiDianChiWen'
-import { ZiXiaoHu } from './thunder/dq/ZiXiaoHu'
 import { JingLeiJi } from './thunder/ly/JingLeiJi'
 import { JiuXiaoLeiDong } from './thunder/ly/JiuXiaoLeiDong'
+import { LeiBaoYunYong } from './thunder/ly/LeiBaoYunYong'
 import { LeiTingZhenJi } from './thunder/ly/LeiTingZhenJi'
-import { TianLeiHuYou } from './thunder/ly/TianLeiHuYou'
 import { WuLeiZhu } from './thunder/ly/WuLeiZhu'
 import { QingWuFuSheng } from './wood/QingWuFuSheng'
-import { LinFeng } from './wood/dq/LinFeng'
-import { LiuHeJing } from './wood/dq/LiuHeJing'
-import { QingLiangZhu } from './wood/dq/QingLiangZhu'
-import { ShenMuTouDanQing } from './wood/dq/ShenMuTouDanQing'
-import { ZheShan } from './wood/dq/ZheShan'
-import { CangLinFuSheng } from './wood/ly/CangLinFuSheng'
+import { BiTengFuLing } from './wood/ly/BiTengFuLing'
 import { FuMuZhangFeng } from './wood/ly/FuMuZhangFeng'
 import { LieDiBeng } from './wood/ly/LieDiBeng'
 import { MuYinQingLing } from './wood/ly/MuYinQingLing'
-import { ShenMuTouLingYun } from './wood/ly/ShenMuTouLingYun'
+import { ShenMuTou } from './wood/ly/ShenMuTou'
 
 export type CardConstructor = new (core: Core, level: number) => Card
 
 export const TIAN_GONG_ENHANCEMENT_DAMAGE_BOOST_PER_LEVEL = 0.01
 export const TIAN_GONG_DAMAGE_BOOST_PER_LEVEL = 0.002
+
 export const TIAN_GONG_CARD_IDS = {
   fire: [
-    CARD_IDS.lieYanFenShen,
+    CARD_IDS.lieYanTuXi,
     CARD_IDS.lieHuoLiaoYuan,
-    CARD_IDS.tianHuoYunXing,
+    CARD_IDS.baoYanRanKong,
     CARD_IDS.chiYanTianHuan,
     CARD_IDS.shenHuoBengFa,
   ],
   ice: [
     CARD_IDS.shuangHanPoLie,
-    CARD_IDS.hanChaoBingYong,
     CARD_IDS.linShuangHanYong,
-    CARD_IDS.hanJingCi,
     CARD_IDS.shuangCiHanYu,
-  ],
-  thunder: [
-    CARD_IDS.tianLeiHuYou,
-    CARD_IDS.jingLeiJi,
-    CARD_IDS.wuLeiZhu,
-    CARD_IDS.jiuXiaoLeiDong,
-    CARD_IDS.leiTingZhenJi,
+    CARD_IDS.hanChaoBingYong,
+    CARD_IDS.hanBingFengBao,
   ],
   wood: [
     CARD_IDS.fuMuZhangFeng,
-    CARD_IDS.lieDiBeng,
+    CARD_IDS.biTengFuLing,
+    CARD_IDS.shenMuTou,
     CARD_IDS.muYinQingLing,
-    CARD_IDS.cangLinFuSheng,
-    CARD_IDS.shenMuTou_ly,
+    CARD_IDS.lieDiBeng,
+  ],
+  thunder: [
+    CARD_IDS.jiuXiaoLeiDong,
+    CARD_IDS.wuLeiZhu,
+    CARD_IDS.jingLeiJi,
+    CARD_IDS.leiTingZhenJi,
+    CARD_IDS.leiBaoYunYong,
   ],
 } as const
 
-export const cards: Partial<Record<CardId, CardConstructor>> = {
-  [CARD_IDS.zhuoZhuoTianYan]: ZhuoZhuoTianYan,
-  [CARD_IDS.xingHongJuYi]: XingHongJuYi,
-  [CARD_IDS.lieYanFenShen]: LieYanFenShen,
-  [CARD_IDS.tianHuoYunXing]: TianHuoYunXing,
-  [CARD_IDS.erWeiYaoHu]: ErWeiYaoHu,
-  [CARD_IDS.liuWeiMoHu]: LiuWeiMoHu,
-  [CARD_IDS.mengHu]: MengHu,
-  [CARD_IDS.suiShou]: SuiShou,
-  [CARD_IDS.chiYanTianHuan]: ChiYanTianHuan,
-  [CARD_IDS.lieHuoLiaoYuan]: LieHuoLiaoYuan,
-  [CARD_IDS.shenHuoBengFa]: ShenHuoBengFa,
-  [CARD_IDS.ningBingShuangHua]: NingBingShuangHua,
-  [CARD_IDS.yanHong]: YanHong,
-  [CARD_IDS.wenMin]: WenMin,
-  [CARD_IDS.qiHao]: QiHao,
-  [CARD_IDS.hanChaoBingYong]: HanChaoBingYong,
-  [CARD_IDS.shangGuanCe]: ShangGuanCe,
-  [CARD_IDS.zuoGui]: ZuoGui,
-  [CARD_IDS.hanJingCi]: HanJingCi,
+export const JIAN_XIN_SHI_CARD_IDS = [
+  CARD_IDS.cuiHua,
+  CARD_IDS.dongCha,
+  CARD_IDS.huanLing,
+  CARD_IDS.gongMing,
+  CARD_IDS.rongHuo,
+  CARD_IDS.shuangXue,
+  CARD_IDS.zhanFang,
+  CARD_IDS.leiJue,
+] as const
+
+export const SKILL_CARD_IDS = new Set<CardId>([
+  CARD_IDS.zhuoZhuoTianYan,
+  CARD_IDS.ningBingShuangHua,
+  CARD_IDS.qingWuFuSheng,
+  CARD_IDS.leiYouLingGuang,
+])
+
+// Fixed Active execution order (cross-element safe):
+// 1. 通用-洞察 ticks before all skills so insight added at t=60/90/120 is ready when skills cast.
+// 2. All t=0 buff-granting summons/storms (烈焰突袭/霜寒破裂/裂地崩/寒冰风暴) tick before all 4 skills
+//    so cross-element builds receive 唤灵1 (+15%) and 霜雪3 (+15%) on t=0 skill hits.
+// 3. All 4 active skills cast next (mounting 烈火燎原5 / 熔火3 / 碧藤缚灵3).
+// 4. Remaining t=0/periodic damage cards (爆焰燃空/寒潮冰涌/神木骰/五雷珠/惊雷戟/雷暴云涌) tick after skills
+//    so t=0 hits benefit from all active buffs.
+export const cards: Record<CardId, CardConstructor> = {
+  // 匠心石（主动洞察置顶）
+  [CARD_IDS.dongCha]: DongCha,
+  [CARD_IDS.cuiHua]: CuiHua,
+  [CARD_IDS.huanLing]: HuanLing,
+  [CARD_IDS.gongMing]: GongMing,
+  [CARD_IDS.rongHuo]: RongHuo,
+  [CARD_IDS.shuangXue]: ShuangXue,
+  [CARD_IDS.zhanFang]: ZhanFang,
+  [CARD_IDS.leiJue]: LeiJue,
+
+  // t=0 挂全局增伤的主动召唤/风暴卡
+  [CARD_IDS.lieYanTuXi]: LieYanTuXi,
   [CARD_IDS.shuangHanPoLie]: ShuangHanPoLie,
+  [CARD_IDS.lieDiBeng]: LieDiBeng,
+  [CARD_IDS.hanBingFengBao]: HanBingFengBao,
+
+  // 4 个灵蕴主动技能
+  [CARD_IDS.zhuoZhuoTianYan]: ZhuoZhuoTianYan,
+  [CARD_IDS.ningBingShuangHua]: NingBingShuangHua,
+  [CARD_IDS.qingWuFuSheng]: QingWuFuSheng,
+  [CARD_IDS.leiYouLingGuang]: LeiYouLingGuang,
+
+  // 其余主动周期卡
+  [CARD_IDS.baoYanRanKong]: BaoYanRanKong,
+  [CARD_IDS.hanChaoBingYong]: HanChaoBingYong,
+  [CARD_IDS.shenMuTou]: ShenMuTou,
+  [CARD_IDS.wuLeiZhu]: WuLeiZhu,
+  [CARD_IDS.jingLeiJi]: JingLeiJi,
+  [CARD_IDS.leiBaoYunYong]: LeiBaoYunYong,
+
+  // 被动机巧石
+  [CARD_IDS.lieHuoLiaoYuan]: LieHuoLiaoYuan,
+  [CARD_IDS.chiYanTianHuan]: ChiYanTianHuan,
+  [CARD_IDS.shenHuoBengFa]: ShenHuoBengFa,
   [CARD_IDS.linShuangHanYong]: LinShuangHanYong,
   [CARD_IDS.shuangCiHanYu]: ShuangCiHanYu,
-  [CARD_IDS.ziDianChiWen]: ZiDianChiWen,
-  [CARD_IDS.leiYouLingGuang]: LeiYouLingGuang,
-  [CARD_IDS.yinLeiFan]: YinLeiFan,
-  [CARD_IDS.wuLeiZhu]: WuLeiZhu,
-  [CARD_IDS.leiPoJing]: LeiPoJing,
-  [CARD_IDS.lianLeiBi]: LianLeiBi,
-  [CARD_IDS.ziXiaoHu]: ZiXiaoHu,
-  [CARD_IDS.leiTingZhenJi]: LeiTingZhenJi,
-  [CARD_IDS.jingLeiJi]: JingLeiJi,
-  [CARD_IDS.tianLeiHuYou]: TianLeiHuYou,
-  [CARD_IDS.jiuXiaoLeiDong]: JiuXiaoLeiDong,
-  [CARD_IDS.qingWuFuSheng]: QingWuFuSheng,
-  [CARD_IDS.shenMuTou_dq]: ShenMuTouDanQing,
-  [CARD_IDS.zheShan]: ZheShan,
-  [CARD_IDS.cangLinFuSheng]: CangLinFuSheng,
-  [CARD_IDS.linFeng]: LinFeng,
-  [CARD_IDS.qingLiangZhu]: QingLiangZhu,
-  [CARD_IDS.liuHeJing]: LiuHeJing,
-  [CARD_IDS.shenMuTou_ly]: ShenMuTouLingYun,
-  [CARD_IDS.muYinQingLing]: MuYinQingLing,
+  [CARD_IDS.biTengFuLing]: BiTengFuLing,
   [CARD_IDS.fuMuZhangFeng]: FuMuZhangFeng,
-  [CARD_IDS.lieDiBeng]: LieDiBeng,
+  [CARD_IDS.muYinQingLing]: MuYinQingLing,
+  [CARD_IDS.jiuXiaoLeiDong]: JiuXiaoLeiDong,
+  [CARD_IDS.leiTingZhenJi]: LeiTingZhenJi,
 }
 
 export function getCards(core: Core) {
-  const options = new Map(core.coreOptions.cards.map((card) => [card.id, card.level]))
+  const options = new Map(
+    core.coreOptions.cards.map((card) => [card.id, card.level]),
+  )
   const instances: Card[] = []
   const entries = Object.entries(cards) as [CardId, CardConstructor][]
 
   entries.forEach(([id, CardClass]) => {
     const level = options.get(id)
     if (level === undefined) return
+    if (!SKILL_CARD_IDS.has(id) && level <= 0) return
 
     instances.push(new CardClass(core, level))
   })

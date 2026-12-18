@@ -31,12 +31,3 @@ export function deductBaseDamageDuringCast(
     }, second)
   }
 }
-
-export function forEachIndependentCount(
-  count: number,
-  task: (weight: number) => void,
-) {
-  for (let index = 0; index < Math.ceil(count); index++) {
-    task(Math.min(1, count - index))
-  }
-}

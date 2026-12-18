@@ -1,13 +1,14 @@
 import type { Core } from '../../../core/Core'
 import { Card } from '../../Card'
 import { CARD_IDS } from '../../cardIds'
-import { getCard } from '../../shared'
-import type { QingLiangZhu } from '../dq/QingLiangZhu'
+import type { ZhanFang } from '../../jianxinshi/ZhanFang'
+import { enqueueRepeated, getCard } from '../../shared'
 
 const MULTIPLIER = [0, 1, 1.375, 1.75, 2.125, 2.5]
-
-export const FU_MU_ACTIVATION_DAMAGE_MULTIPLIER = 1
-export const DEFAULT_FU_MU_DAMAGE = 25042 * (1 - 0.375)
+const BASE_DAMAGE = 22036
+const LING_YUN_VALUE = 500
+const SKILL_TRIGGER_TIMES = 3
+const SKILL_TRIGGER_INTERVAL = 2
 
 export class FuMuZhangFeng extends Card {
   declare private _damage: number
@@ -18,38 +19,43 @@ export class FuMuZhangFeng extends Card {
   }
 
   protected init() {
-    this._damage = 25042 * MULTIPLIER[this.level]
-    this._activationDamageMultiplier =
-      this.level >= 3 ? 1.4 : 1
+    this._damage = BASE_DAMAGE * MULTIPLIER[this.level]
+    this._activationDamageMultiplier = this.level >= 3 ? 1.2 : 1
   }
 
   get activationDamageMultiplier() {
     return this._activationDamageMultiplier
   }
 
-  onPulse(count: number) {
-    if (!count) return
-    this.settleDamage(count)
-  }
-
   onBloom() {
-    this.settleDamage(1)
+    this.trigger()
   }
 
-  private settleDamage(count: number) {
-    this.core.wood.add(
-      this._damage * this._activationDamageMultiplier * count,
-      count,
-      '腐木瘴风',
+  onSkillShockwave() {
+    if (this.level < 5) return
+
+    enqueueRepeated(
+      this.core,
+      SKILL_TRIGGER_TIMES,
+      SKILL_TRIGGER_INTERVAL,
+      () => {
+        this.trigger()
+      },
     )
   }
 
-  onSkillDamageSettled() {
-    if (this.level < 5) return
-    getCard<QingLiangZhu>(
-      this.core,
-      CARD_IDS.qingLiangZhu,
-    )?.addWoodValue(10000)
+  private trigger() {
+    this.core.wood.add(
+      this._damage * this._activationDamageMultiplier,
+      1,
+      '腐木瘴风',
+    )
+
+    if (this.level >= 3) {
+      this.core.addLingYunValue(LING_YUN_VALUE)
+    }
+
+    getCard<ZhanFang>(this.core, CARD_IDS.zhanFang)?.onPlagueTrigger()
   }
 
   reset() {}

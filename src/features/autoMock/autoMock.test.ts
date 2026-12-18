@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   CARD_IDS,
   Core,
-  SKILL_UPGRADES,
   type CardId,
   type CoreOptions,
 } from '../../kernel'
@@ -22,12 +21,10 @@ import {
 const baseOptions: CoreOptions = {
   cards: [
     { id: CARD_IDS.ningBingShuangHua, level: 0 },
-    { id: CARD_IDS.yanHong, level: 6 },
     { id: CARD_IDS.shuangHanPoLie, level: 4 },
-    { id: CARD_IDS.lieYanFenShen, level: 2 },
+    { id: CARD_IDS.lieYanTuXi, level: 2 },
   ],
   duration: 10,
-  burstDps: 0,
   sustainedDps: 0,
   useRandom: false,
 }
@@ -39,12 +36,10 @@ const targetIds: CardId[] = [
 const resultIds: CardId[] = [
   CARD_IDS.ningBingShuangHua,
   ...targetIds,
-  CARD_IDS.lieYanFenShen,
+  CARD_IDS.lieYanTuXi,
 ]
 
-function runLegacyAutoMock(
-  input: AutoMockInput,
-): AutoMockResult {
+function runLegacyAutoMock(input: AutoMockInput): AutoMockResult {
   const generatedCombinations = buildAutoMockCards(
     input.coreOptions.cards,
     input.targetCardIds,
@@ -71,18 +66,12 @@ function runLegacyAutoMock(
     core.exec()
     const output = core.damage.output()
     const item: AutoMockItem = {
-      cards: cards.filter((card) =>
-        resultIdSet.has(card.id),
-      ),
+      cards: cards.filter((card) => resultIdSet.has(card.id)),
       damage: fixed(output.totalDamage),
-      dps: fixed(
-        calculateDps(output, options),
-      ),
+      dps: fixed(calculateDps(output, options)),
       combinationIndex,
     }
-    const index = items.findIndex(
-      (current) => item.dps > current.dps,
-    )
+    const index = items.findIndex((current) => item.dps > current.dps)
     items.splice(index === -1 ? items.length : index, 0, item)
     if (items.length > input.topCount) items.pop()
   })
@@ -91,59 +80,56 @@ function runLegacyAutoMock(
 }
 
 describe('自动模拟', () => {
-  it('本真与灵通同时参与时分别模拟并计入组合数', () => {
+  it('多颗匠心石同时参与时分别模拟并计入组合数', () => {
+    const skillCardId = CARD_IDS.zhuoZhuoTianYan
+    const result = runAutoMock({
+      coreOptions: {
+        ...baseOptions,
+        cards: [{ id: skillCardId, level: 0 }],
+      },
+      targetCardIds: [],
+      resultCardIds: [skillCardId, CARD_IDS.rongHuo, CARD_IDS.gongMing],
+      additionalValue: 0,
+      maxCombinations: 2,
+      topCount: 2,
+      jianXinShiIds: [CARD_IDS.rongHuo, CARD_IDS.gongMing],
+      jianXinShiLevel: 3,
+    })
+
+    expect(result.length).toBe(2)
+    expect(result.items).toHaveLength(2)
+    expect(
+      result.items
+        .map((item) => item.cards.find((c) => c.id !== skillCardId)?.id)
+        .sort(),
+    ).toEqual([CARD_IDS.gongMing, CARD_IDS.rongHuo].sort())
+  })
+
+  it('匠心石可限制为单一匠心石且排在组合列表第二位', () => {
     const skillCardId = CARD_IDS.zhuoZhuoTianYan
     const result = runAutoMock({
       coreOptions: {
         ...baseOptions,
         cards: [
-          {
-            id: skillCardId,
-            level: 1,
-            upgrade: SKILL_UPGRADES.benZhen,
-          },
+          { id: skillCardId, level: 0 },
+          { id: CARD_IDS.lieYanTuXi, level: 5 },
         ],
       },
       targetCardIds: [],
-      resultCardIds: [skillCardId],
-      additionalValue: 0,
-      maxCombinations: 2,
-      topCount: 2,
-      skillCardId,
-      skillUpgrades: [
-        SKILL_UPGRADES.benZhen,
-        SKILL_UPGRADES.lingTong,
-      ],
-    })
-
-    expect(result.length).toBe(2)
-    expect(result.items).toHaveLength(2)
-    expect(result.items.map((item) => item.cards[0].upgrade).sort())
-      .toEqual([
-        SKILL_UPGRADES.benZhen,
-        SKILL_UPGRADES.lingTong,
-      ].sort())
-  })
-
-  it('本真与灵通可限制为单一分支', () => {
-    const skillCardId = CARD_IDS.zhuoZhuoTianYan
-    const result = runAutoMock({
-      coreOptions: {
-        ...baseOptions,
-        cards: [{ id: skillCardId, level: 1 }],
-      },
-      targetCardIds: [],
-      resultCardIds: [skillCardId],
+      resultCardIds: [skillCardId, CARD_IDS.rongHuo, CARD_IDS.lieYanTuXi],
       additionalValue: 0,
       maxCombinations: 1,
       topCount: 1,
-      skillCardId,
-      skillUpgrades: [SKILL_UPGRADES.lingTong],
+      jianXinShiIds: [CARD_IDS.rongHuo],
+      jianXinShiLevel: 2,
     })
 
     expect(result.length).toBe(1)
-    expect(result.items[0].cards[0].upgrade)
-      .toBe(SKILL_UPGRADES.lingTong)
+    expect(result.items[0].cards).toEqual([
+      { id: skillCardId, level: 0 },
+      { id: CARD_IDS.rongHuo, level: 2 },
+      { id: CARD_IDS.lieYanTuXi, level: 5 },
+    ])
   })
 
   it('只在目标系内基于当前等级追加并用完额度', () => {
@@ -154,9 +140,11 @@ describe('自动模拟', () => {
     )
 
     expect(combinations).toHaveLength(2)
-    expect(combinations.map((cards) =>
-      cards.filter((card) => targetIds.includes(card.id)),
-    )).toEqual([
+    expect(
+      combinations.map((cards) =>
+        cards.filter((card) => targetIds.includes(card.id)),
+      ),
+    ).toEqual([
       [
         { id: CARD_IDS.shuangHanPoLie, level: 4 },
         { id: CARD_IDS.hanChaoBingYong, level: 2 },
@@ -167,7 +155,7 @@ describe('自动模拟', () => {
       ],
     ])
     expect(combinations[0]).toContainEqual({
-      id: CARD_IDS.lieYanFenShen,
+      id: CARD_IDS.lieYanTuXi,
       level: 2,
     })
   })
@@ -217,7 +205,7 @@ describe('自动模拟', () => {
       level: 0,
     })
     expect(result.items[0].cards).toContainEqual({
-      id: CARD_IDS.lieYanFenShen,
+      id: CARD_IDS.lieYanTuXi,
       level: 2,
     })
   })
@@ -238,15 +226,9 @@ describe('自动模拟', () => {
   })
 
   it('不创建卡片对象即可统计组合数', () => {
-    expect(
-      countAutoMockCards(baseOptions.cards, targetIds, 2),
-    ).toBe(2)
-    expect(
-      countAutoMockCards(baseOptions.cards, targetIds, 7),
-    ).toBe(0)
-    expect(
-      countAutoMockCards(baseOptions.cards, targetIds, 0),
-    ).toBe(1)
+    expect(countAutoMockCards(baseOptions.cards, targetIds, 2)).toBe(2)
+    expect(countAutoMockCards(baseOptions.cards, targetIds, 7)).toBe(0)
+    expect(countAutoMockCards(baseOptions.cards, targetIds, 0)).toBe(1)
   })
 
   it('两个分片合并后与单线程结果完全一致', () => {
@@ -305,8 +287,9 @@ describe('自动模拟', () => {
 
     expect(first.items).toHaveLength(1)
     expect(second.items).toEqual([])
-    expect(mergeAutoMockResults([first, second], input.topCount))
-      .toEqual(runAutoMock(input))
+    expect(mergeAutoMockResults([first, second], input.topCount)).toEqual(
+      runAutoMock(input),
+    )
   })
 
   it('拒绝无效的 Worker 分片参数', () => {
@@ -319,8 +302,7 @@ describe('自动模拟', () => {
       topCount: 20,
     }
 
-    expect(() => runAutoMockPartition(input, 2, 2))
-      .toThrow(RangeError)
+    expect(() => runAutoMockPartition(input, 2, 2)).toThrow(RangeError)
     expect(mergeAutoMockResults([], input.topCount)).toEqual({
       length: 0,
       overflow: false,
@@ -328,12 +310,12 @@ describe('自动模拟', () => {
     })
   })
 
-  it('新版流式模型与旧版物化模型的 Top 20 完全一致', () => {
+  it('流式模型与物化模型的 Top 20 完全一致', () => {
     const fiveTargetIds: CardId[] = [
       CARD_IDS.shuangHanPoLie,
       CARD_IDS.hanChaoBingYong,
       CARD_IDS.linShuangHanYong,
-      CARD_IDS.hanJingCi,
+      CARD_IDS.hanBingFengBao,
       CARD_IDS.shuangCiHanYu,
     ]
     const input: AutoMockInput = {
@@ -342,18 +324,20 @@ describe('自动模拟', () => {
       resultCardIds: [
         CARD_IDS.ningBingShuangHua,
         ...fiveTargetIds,
-        CARD_IDS.lieYanFenShen,
+        CARD_IDS.lieYanTuXi,
       ],
       additionalValue: 7,
       maxCombinations: 1000,
       topCount: 20,
     }
 
-    expect(countAutoMockCards(
-      input.coreOptions.cards,
-      input.targetCardIds,
-      input.additionalValue,
-    )).toBe(184)
+    expect(
+      countAutoMockCards(
+        input.coreOptions.cards,
+        input.targetCardIds,
+        input.additionalValue,
+      ),
+    ).toBe(184)
     const legacy = runLegacyAutoMock(input)
     const serial = runAutoMock(input)
     const parallel = mergeAutoMockResults(
@@ -368,9 +352,7 @@ describe('自动模拟', () => {
   })
 
   it('按照页面传入的模拟时间计算秒伤', () => {
-    const cards = [
-      { id: CARD_IDS.ningBingShuangHua, level: 0 },
-    ]
+    const cards = [{ id: CARD_IDS.ningBingShuangHua, level: 0 }]
     const run = (duration: number) =>
       runAutoMock({
         coreOptions: {
@@ -385,7 +367,11 @@ describe('自动模拟', () => {
         topCount: 1,
       })
 
-    expect(run(1).items[0].dps).toBe(70715)
-    expect(run(2).items[0].dps).toBe(106072.5)
+    expect(run(1).items[0].dps).toBe(114286)
+    expect(run(2).items[0].dps).toBe(171429)
+  })
+
+  it('可用天工机巧值极大且超过容量上限时直接返回 0 且不栈溢出', () => {
+    expect(countAutoMockCards(baseOptions.cards, targetIds, 100000)).toBe(0)
   })
 })

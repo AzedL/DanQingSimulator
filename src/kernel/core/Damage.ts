@@ -1,3 +1,6 @@
+import { CARD_IDS } from '../cards/cardIds'
+import type { DongCha } from '../cards/jianxinshi/DongCha'
+import { getCard } from '../cards/shared'
 import { join } from '../utils/key'
 import { fluctuate } from '../utils/probability'
 import type { Core } from './Core'
@@ -22,8 +25,7 @@ export class Damage {
   private _countMapList: Record<string, number>[] = []
   private _tickCount = 0
   private _totalDamage = 0
-  private _skillBoost = 0
-  private _cardBoost = 0
+  private _boosts = new Map<string, number>()
   private _insightLayers = 0
 
   constructor(core: Core) {
@@ -39,47 +41,35 @@ export class Damage {
     this._totalDamage += value
   }
 
+  // Applies global LingYun damage boosts without elemental enhancement (e.g. 灵蕴共鸣).
+  addGlobal(damage: number, count: number, ...keys: string[]) {
+    this.add(damage * this.boostMultiplier, count, ...keys)
+  }
+
   deductBaseDamage(multiplier = 1) {
-    const damage =
-      this._core.coreOptions.sustainedDps * multiplier
+    const damage = this._core.coreOptions.sustainedDps * multiplier
     if (damage === 0) return
     this.add(-damage, 1, '本体伤害扣减')
   }
 
-  get skillBoost() {
-    return this._skillBoost
+  setBoost(source: string, boost: number) {
+    this._boosts.set(source, boost)
   }
 
-  addSkillBoost(boost: number) {
-    this._skillBoost += boost
+  removeBoost(source: string) {
+    this._boosts.delete(source)
   }
 
-  removeSkillBoost(boost: number) {
-    this._skillBoost -= boost
-  }
-
-  get cardBoost() {
-    return this._cardBoost
-  }
-
-  addCardBoost(boost: number) {
-    this._cardBoost += boost
-  }
-
-  removeCardBoost(boost: number) {
-    this._cardBoost -= boost
+  get boostMultiplier() {
+    let multiplier = DEFAULT_DAMAGE_MULTIPLIER
+    for (const boost of this._boosts.values()) {
+      multiplier *= 1 + boost
+    }
+    return multiplier
   }
 
   get boost() {
-    return (1 + this._skillBoost) * (1 + this._cardBoost) - 1
-  }
-
-  addBoost(boost: number) {
-    this.addCardBoost(boost)
-  }
-
-  removeBoost(boost: number) {
-    this.removeCardBoost(boost)
+    return this.boostMultiplier - 1
   }
 
   get insightLayers() {
@@ -87,15 +77,19 @@ export class Damage {
   }
 
   addInsight(layers: number) {
+    if (layers <= 0) return
     this._insightLayers += layers
   }
 
   consumeInsightMultiplier() {
-    const multiplier =
-      DEFAULT_DAMAGE_MULTIPLIER +
-      this._insightLayers * INSIGHT_DAMAGE_BOOST_PER_LAYER
+    const layers = this._insightLayers
     this._insightLayers = 0
-    return multiplier
+
+    if (layers > 0) {
+      getCard<DongCha>(this._core, CARD_IDS.dongCha)?.onInsightConsumed()
+    }
+
+    return DEFAULT_DAMAGE_MULTIPLIER + layers * INSIGHT_DAMAGE_BOOST_PER_LAYER
   }
 
   commitTick() {
@@ -103,8 +97,14 @@ export class Damage {
 
     if (this._core.coreOptions.useLightMode) return
 
-    const total = Object.values(this._damageMap).reduce((result, value) => result + value, 0)
-    const count = Object.values(this._countMap).reduce((result, value) => result + value, 0)
+    const total = Object.values(this._damageMap).reduce(
+      (result, value) => result + value,
+      0,
+    )
+    const count = Object.values(this._countMap).reduce(
+      (result, value) => result + value,
+      0,
+    )
 
     this._damageMapList.push({ ...this._damageMap, total })
     this._countMapList.push({ ...this._countMap, total: count })
@@ -128,8 +128,7 @@ export class Damage {
     this._countMapList = []
     this._tickCount = 0
     this._totalDamage = 0
-    this._skillBoost = 0
-    this._cardBoost = 0
+    this._boosts.clear()
     this._insightLayers = 0
   }
 }

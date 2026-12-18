@@ -1,48 +1,47 @@
 export const CARD_IDS = {
+  // 灵蕴技能 (4)
   zhuoZhuoTianYan: 'ly-zhuozhuotianyan',
-  xingHongJuYi: 'dq-xinghongjuyi',
-  erWeiYaoHu: 'dq-erweiyaohu',
-  liuWeiMoHu: 'dq-liuweimohu',
-  mengHu: 'dq-menghu',
-  suiShou: 'dq-suishou',
-  chiYanTianHuan: 'ly-chiyantianhuan',
-  lieHuoLiaoYuan: 'ly-liehuoliaoyuan',
-  lieYanFenShen: 'ly-lieyanfenshen',
-  shenHuoBengFa: 'ly-shenhuobengfa',
-  tianHuoYunXing: 'ly-tianhuoyunxing',
   ningBingShuangHua: 'ly-ningbingshuanghua',
-  shangGuanCe: 'dq-shangguance',
-  zuoGui: 'dq-zuogui',
-  wenMin: 'dq-wenmin',
-  qiHao: 'dq-qihao',
-  yanHong: 'dq-yanhong',
-  hanJingCi: 'ly-hanjingci',
+  qingWuFuSheng: 'ly-qingwufusheng',
+  leiYouLingGuang: 'ly-leiyoulingguang',
+
+  // 天火机巧石 (5)
+  lieYanTuXi: 'ly-lieyantuxi',
+  lieHuoLiaoYuan: 'ly-liehuoliaoyuan',
+  baoYanRanKong: 'ly-baoyanrankong',
+  chiYanTianHuan: 'ly-chiyantianhuan',
+  shenHuoBengFa: 'ly-shenhuobengfa',
+
+  // 玄冰机巧石 (5)
   shuangHanPoLie: 'ly-shuanghanpolie',
   linShuangHanYong: 'ly-linshuanghanyong',
   shuangCiHanYu: 'ly-shuangcihanyu',
   hanChaoBingYong: 'ly-hanchaobingyong',
-  leiYouLingGuang: 'ly-leiyoulingguang',
-  yinLeiFan: 'dq-yinleifan',
-  leiPoJing: 'dq-leipojing',
-  lianLeiBi: 'dq-lianleibi',
-  ziXiaoHu: 'dq-zixiaohu',
-  ziDianChiWen: 'dq-zidianchiwen',
-  leiTingZhenJi: 'ly-leitingzhenji',
-  jingLeiJi: 'ly-jingleiji',
-  tianLeiHuYou: 'ly-tianleihuyou',
-  wuLeiZhu: 'ly-wuleizhu',
-  jiuXiaoLeiDong: 'ly-jiuxiaoleidong',
-  qingWuFuSheng: 'ly-qingwufusheng',
-  zheShan: 'dq-zheshan',
-  shenMuTou_dq: 'dq-shenmutou',
-  linFeng: 'dq-linfeng',
-  qingLiangZhu: 'dq-qingliangzhu',
-  liuHeJing: 'dq-liuhejing',
-  shenMuTou_ly: 'ly-shenmutou',
-  muYinQingLing: 'ly-muyinqingling',
+  hanBingFengBao: 'ly-hanbingfengbao',
+
+  // 苍木机巧石 (5)
   fuMuZhangFeng: 'ly-fumuzhangfeng',
-  cangLinFuSheng: 'ly-canglinfusheng',
+  biTengFuLing: 'ly-bitengfuling',
+  shenMuTou: 'ly-shenmutou',
+  muYinQingLing: 'ly-muyinqingling',
   lieDiBeng: 'ly-liedibeng',
+
+  // 神雷机巧石 (5)
+  jiuXiaoLeiDong: 'ly-jiuxiaoleidong',
+  wuLeiZhu: 'ly-wuleizhu',
+  jingLeiJi: 'ly-jingleiji',
+  leiTingZhenJi: 'ly-leitingzhenji',
+  leiBaoYunYong: 'ly-leibaoyunyong',
+
+  // 匠心石 (8)
+  cuiHua: 'jx-cuihua',
+  dongCha: 'jx-dongcha',
+  huanLing: 'jx-huanling',
+  gongMing: 'jx-gongming',
+  rongHuo: 'jx-ronghuo',
+  shuangXue: 'jx-shuangxue',
+  zhanFang: 'jx-zhanfang',
+  leiJue: 'jx-leijue',
 } as const
 
 export type CardId = (typeof CARD_IDS)[keyof typeof CARD_IDS]

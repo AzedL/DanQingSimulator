@@ -1,75 +1,71 @@
 import type { Core } from '../../../core/Core'
+import { CooldownTime } from '../../../utils/CooldownTime'
 import { Card } from '../../Card'
 import { CARD_IDS } from '../../cardIds'
+import type { HuanLing } from '../../jianxinshi/HuanLing'
 import { enqueueRepeated, getCard } from '../../shared'
-import type { QingWuFuSheng } from '../QingWuFuSheng'
 
-const DAMAGE = 207708
-const ECHO_DAMAGE = 10896
-const DAMAGE_MULTIPLIER = [0, 1, 1.375, 1.75, 2.125, 2.5]
-const ECHO_DURATION = 30
+const MULTIPLIER = [0, 1, 1.375, 1.75, 2.125, 2.5]
+const BASE_DAMAGE = 136288
+const ECHO_DAMAGE = 10024
+const ECHO_DURATION = 15
+const IMPACT_DELAY = 3
+const LING_YUN_VALUE = 2000
 
 export class LieDiBeng extends Card {
   declare private _damage: number
-  declare private _echoActive: boolean
+  declare private _cooldown: CooldownTime | undefined
 
   constructor(core: Core, level: number) {
-    super(core, 'passive', CARD_IDS.lieDiBeng, '裂地崩', level)
+    super(core, 'active', CARD_IDS.lieDiBeng, '裂地崩', level)
   }
 
   protected init() {
-    this._damage = DAMAGE * DAMAGE_MULTIPLIER[this.level]
-    this._echoActive = false
+    this._damage = BASE_DAMAGE * MULTIPLIER[this.level]
+    this._cooldown = undefined
   }
 
-  onAttackStarted() {
-    const skill = getCard<QingWuFuSheng>(
-      this.core,
-      CARD_IDS.qingWuFuSheng,
-    )
+  tick() {
+    if (!this._cooldown) {
+      const baseCooldown = this.level >= 5 ? 30 : 60
+      const intervalMultiplier =
+        getCard<HuanLing>(this.core, CARD_IDS.huanLing)?.intervalMultiplier ?? 1
+      this._cooldown = new CooldownTime(
+        baseCooldown * intervalMultiplier,
+        true,
+      )
+    }
+
+    if (this._cooldown.settle()) this.summon()
+    this._cooldown.tick()
+  }
+
+  private summon() {
+    const huanLing = getCard<HuanLing>(this.core, CARD_IDS.huanLing)
+    huanLing?.onSummon()
 
     this.core.queue.enqueue(() => {
-      this.core.wood.add(
-        this._damage * (skill?.treeSkillDamageMultiplier ?? 1),
-        1,
-        '裂地崩',
-      )
+      this.core.wood.add(this._damage, 1, '裂地崩')
+
+      if (this.level >= 5) {
+        this.core.addLingYunValue(LING_YUN_VALUE)
+      }
+
       if (this.level >= 3) {
-        let echoDuration = ECHO_DURATION
-        if (skill) echoDuration += skill.echoDurationBonus
-
-        this._echoActive = true
-        enqueueRepeated(this.core, echoDuration, 1, () => {
-          this.settleEcho()
+        const dotMultiplier = huanLing?.dotDamageMultiplier ?? 1
+        enqueueRepeated(this.core, ECHO_DURATION, 1, () => {
+          this.core.wood.add(
+            ECHO_DAMAGE * dotMultiplier,
+            1,
+            '裂地崩',
+            '3级',
+          )
         })
-        this.core.queue.enqueue(() => {
-          this._echoActive = false
-        }, echoDuration)
       }
-    }, 2)
-  }
-
-  onSummonAttack(count = 1) {
-    if (this.level >= 5 && this._echoActive) {
-      for (let index = 0; index < count; index++) {
-        this.settleEcho()
-      }
-    }
-  }
-
-  private settleEcho() {
-    const multiplier = getCard<QingWuFuSheng>(
-      this.core,
-      CARD_IDS.qingWuFuSheng,
-    )?.echoDamageMultiplier ?? 1
-    this.core.wood.add(
-      ECHO_DAMAGE * multiplier,
-      1,
-      '裂地崩 · 回响',
-    )
+    }, IMPACT_DELAY)
   }
 
   reset() {
-    this._echoActive = false
+    this._cooldown = undefined
   }
 }

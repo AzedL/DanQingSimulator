@@ -1,15 +1,17 @@
-import CheckboxField from '@/components/form/CheckboxField'
 import Button from '@/components/form/Button'
 import CardGroupField from '@/components/form/CardGroupField'
+import CheckboxField from '@/components/form/CheckboxField'
 import InputField from '@/components/form/InputField'
-import SkillUpgradeField from '@/components/form/SkillUpgradeField'
+import JianXinShiField from '@/components/form/JianXinShiField'
 import TabsField from '@/components/navigation/TabsField'
-import type {
-  AutoMockSkillUpgrade,
-  CardGroup,
-  SimulatorTab,
+import {
+  AUTO_MOCK_JIAN_XIN_SHI,
+  type AutoMockJianXinShiSelection,
+  type CardGroup,
+  type ManualJianXinShiSelection,
+  type SimulatorTab,
 } from '@/features/config/simulatorUi'
-import type { SkillUpgrade } from '@/kernel'
+import { toInt } from '@/kernel/utils/math'
 import lang from '@/lang/lang'
 
 interface Props {
@@ -19,12 +21,12 @@ interface Props {
   isAutoMock: boolean
   skillGroup: CardGroup
   setSkillGroup: (value: CardGroup) => void
-  skillUpgrade: SkillUpgrade
-  autoMockSkillUpgrade: AutoMockSkillUpgrade
-  skillUpgradeLevel: number
-  setSkillUpgrade: (upgrade: SkillUpgrade) => void
-  setAutoMockSkillUpgrade: (upgrade: AutoMockSkillUpgrade) => void
-  setSkillUpgradeLevel: (level: number) => void
+  jianXinShi: ManualJianXinShiSelection
+  autoMockJianXinShi: AutoMockJianXinShiSelection
+  jianXinShiLevel: number
+  setJianXinShi: (value: ManualJianXinShiSelection) => void
+  setAutoMockJianXinShi: (value: AutoMockJianXinShiSelection) => void
+  setJianXinShiLevel: (level: number) => void
   duration: string
   setDuration: (value: string) => void
   useRandom: boolean
@@ -40,47 +42,11 @@ interface Props {
 }
 
 export default function SimulationControlPanel(props: Props) {
-  const renderSkillSettings = (
-    label: string,
-    value: CardGroup,
-    onChange: (value: CardGroup) => void,
-    autoMock: boolean,
-  ) => (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-      <CardGroupField
-        label={label}
-        value={value}
-        onChange={onChange}
-      />
-      <div className="basis-full border-pink-200 pt-3 md:basis-auto md:border-l md:pl-4 md:pt-0">
-        <SkillUpgradeField
-          upgrade={
-            autoMock
-              ? props.autoMockSkillUpgrade
-              : props.skillUpgrade
-          }
-          level={props.skillUpgradeLevel}
-          allowBoth={autoMock}
-          onUpgradeChange={(upgrade) => {
-            if (autoMock) {
-              props.setAutoMockSkillUpgrade(upgrade)
-            } else if (upgrade !== 'both') {
-              props.setSkillUpgrade(upgrade)
-            }
-          }}
-          onLevelChange={props.setSkillUpgradeLevel}
-        />
-      </div>
-    </div>
-  )
-
   return (
     <div className="flex min-h-[400px] w-full min-w-72 flex-col gap-5 rounded-xl border border-pink-100 bg-linear-to-br from-pink-50 to-rose-50 p-6 text-pink-800 shadow-lg">
       <h2 className="mb-1 text-xl font-bold text-pink-950">{lang.mockConfig}</h2>
       <div className="flex items-center gap-3">
-        <span className="shrink-0 text-sm font-medium">
-          {lang.duration}
-        </span>
+        <span className="shrink-0 text-sm font-medium">{lang.duration}</span>
         <div className="w-40">
           <InputField
             value={props.duration}
@@ -90,15 +56,34 @@ export default function SimulationControlPanel(props: Props) {
           />
         </div>
       </div>
-      <TabsField value={props.currentTab} onChange={props.setCurrentTab} list={props.tabValues} />
+      <TabsField
+        value={props.currentTab}
+        onChange={props.setCurrentTab}
+        list={props.tabValues}
+      />
       {!props.isAutoMock && (
         <div className="flex flex-col gap-5">
-          {renderSkillSettings(
-            lang.skillGroup,
-            props.skillGroup,
-            props.setSkillGroup,
-            false,
-          )}
+          <CardGroupField
+            label={lang.skillGroup}
+            value={props.skillGroup}
+            onChange={props.setSkillGroup}
+          />
+          <JianXinShiField
+            value={props.jianXinShi}
+            level={props.jianXinShiLevel}
+            onChange={(value) => {
+              if (
+                value === AUTO_MOCK_JIAN_XIN_SHI.none ||
+                value === AUTO_MOCK_JIAN_XIN_SHI.recommended ||
+                value === AUTO_MOCK_JIAN_XIN_SHI.all
+              ) {
+                props.setJianXinShi('')
+              } else {
+                props.setJianXinShi(value)
+              }
+            }}
+            onLevelChange={props.setJianXinShiLevel}
+          />
           <CheckboxField
             value={props.useRandom}
             onChange={props.setUseRandom}
@@ -109,12 +94,18 @@ export default function SimulationControlPanel(props: Props) {
       )}
       {props.isAutoMock && (
         <div className="flex flex-col gap-5">
-          {renderSkillSettings(
-            lang.autoMockGroup,
-            props.autoMockGroup,
-            props.setAutoMockGroup,
-            true,
-          )}
+          <CardGroupField
+            label={lang.autoMockGroup}
+            value={props.autoMockGroup}
+            onChange={props.setAutoMockGroup}
+          />
+          <JianXinShiField
+            value={props.autoMockJianXinShi}
+            level={props.jianXinShiLevel}
+            isAutoMock
+            onChange={props.setAutoMockJianXinShi}
+            onLevelChange={props.setJianXinShiLevel}
+          />
           <div className="grid gap-2">
             <div className="flex flex-wrap items-center gap-3">
               <span className="shrink-0 text-sm font-medium">
@@ -126,7 +117,7 @@ export default function SimulationControlPanel(props: Props) {
                   onChange={props.setAvailableTianGongValue}
                   suffix={`/${
                     props.selectedTianGongValue +
-                    (Number(props.availableTianGongValue) || 0)
+                    Math.max(0, toInt(props.availableTianGongValue))
                   }`}
                   type="number"
                 />

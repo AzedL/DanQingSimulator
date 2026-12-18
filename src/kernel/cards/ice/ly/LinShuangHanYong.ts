@@ -1,13 +1,12 @@
 import type { Core } from '../../../core/Core'
 import { Card } from '../../Card'
 import { CARD_IDS } from '../../cardIds'
-import { getCard } from '../../shared'
-import {
-  SHANG_GUAN_CE_ACTIVATION_DAMAGE_MULTIPLIER,
-  type ShangGuanCe,
-} from '../dq/ShangGuanCe'
 
 const MULTIPLIER = [0, 1, 1.375, 1.75, 2.125, 2.5]
+const BASE_DAMAGE = 72378
+const FIRST_DELAY = 2
+const SECOND_DELAY = 5
+const FREEZE_LING_YUN_VALUE = 3000
 
 export class LinShuangHanYong extends Card {
   declare private _damage: number
@@ -17,22 +16,25 @@ export class LinShuangHanYong extends Card {
   }
 
   protected init() {
-    this._damage = 75540 * MULTIPLIER[this.level]
+    this._damage = BASE_DAMAGE * MULTIPLIER[this.level]
   }
 
-  get activationDamageMultiplier() {
-    if (this.level >= 3) return 1.5
-    if (this.level >= 2) return 1.15
-    return SHANG_GUAN_CE_ACTIVATION_DAMAGE_MULTIPLIER
+  onActivation() {
+    // 固定 2s、5s 时间轴，不受重复激化导致冻结提前的影响
+    this.core.queue.enqueue(() => {
+      this.core.ice.add(this._damage, 1, '凛霜寒涌')
+    }, FIRST_DELAY)
+
+    if (this.level >= 5) {
+      this.core.queue.enqueue(() => {
+        this.core.ice.add(this._damage, 1, '凛霜寒涌')
+      }, SECOND_DELAY)
+    }
   }
 
   onFreeze() {
-    this.core.ice.add(this._damage, 1, '凛霜寒涌')
-    if (this.level >= 5) {
-      getCard<ShangGuanCe>(
-        this.core,
-        CARD_IDS.shangGuanCe,
-      )?.addIceValue(3000)
+    if (this.level >= 3) {
+      this.core.addLingYunValue(FREEZE_LING_YUN_VALUE)
     }
   }
 

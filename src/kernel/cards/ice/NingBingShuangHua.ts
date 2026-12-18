@@ -1,70 +1,68 @@
-import { DEFAULT_DAMAGE_MULTIPLIER } from '../../core/Damage'
 import type { Core } from '../../core/Core'
 import { CooldownTime } from '../../utils/CooldownTime'
-import { RefreshableBuff } from '../../utils/RefreshableBuff'
-import { StackedEffect } from '../../utils/StackedEffect'
-import { Card } from '../Card'
+import { Card, type SkillCard } from '../Card'
 import { CARD_IDS } from '../cardIds'
-import { SKILL_UPGRADES } from '../skillUpgrades'
+import type { CuiHua } from '../jianxinshi/CuiHua'
+import type { GongMing } from '../jianxinshi/GongMing'
 import { deductBaseDamageDuringCast, getCard } from '../shared'
 import type { HanChaoBingYong } from './ly/HanChaoBingYong'
+import type { LinShuangHanYong } from './ly/LinShuangHanYong'
 import type { ShuangCiHanYu } from './ly/ShuangCiHanYu'
 import type { ShuangHanPoLie } from './ly/ShuangHanPoLie'
-import type { HanJingCi } from './ly/HanJingCi'
 
-const DAMAGE_PER_HIT = 70715
+const DAMAGE_PER_HIT = 114286
+const LING_YUN_VALUE_PER_HIT = 600
 const CAST_DURATION = 4
+const BASE_COOLDOWN = 90
+const ACTIVATION_FIRST_DAMAGE = 109754
+const ACTIVATION_FREEZE_DAMAGE = 135327
+const FREEZE_DELAY = 2
 
-export class NingBingShuangHua extends Card {
+interface FreezeSession {}
+
+export class NingBingShuangHua extends Card implements SkillCard {
+  readonly isSkill = true as const
+  readonly baseCooldown = BASE_COOLDOWN
   declare private _cooldown: CooldownTime
-  declare private _deepActivation: StackedEffect
-  declare private _valueBuff: RefreshableBuff
+  declare private _pendingFreeze: FreezeSession | undefined
 
   constructor(core: Core, level: number) {
-    super(core, 'active', CARD_IDS.ningBingShuangHua, '玄冰霜华', level)
+    super(core, 'active', CARD_IDS.ningBingShuangHua, '凝冰霜华', level)
   }
 
   protected init() {
-    this._cooldown = new CooldownTime(90, true)
-    this._deepActivation = new StackedEffect(this.core.queue, {
-      interval: 1,
-      duration: 3,
-      onTick: (layers) => {
-        this.core.ice.add(15342 * layers, 1, '深度激化')
-      },
-    })
-    this._valueBuff = new RefreshableBuff(this.core.queue, {
-      onStart: () => this.core.addLingYunValueBoost(0.15),
-      onEnd: () => this.core.removeLingYunValueBoost(0.15),
-    })
-  }
-
-  get activationDamageMultiplier() {
-    return this.upgrade === SKILL_UPGRADES.benZhen && this.level >= 2 ? 1.2 : 1
-  }
-
-  get coldSpikeBaseDamageBoost() {
-    return this.upgrade === SKILL_UPGRADES.lingTong && this.level >= 2 ? 0.05 : 0
-  }
-
-  get fractureDamageMultiplier() {
-    return this.upgrade === SKILL_UPGRADES.lingTong && this.level >= 2 ? 1.05 : 1
+    this._cooldown = new CooldownTime(BASE_COOLDOWN, true)
+    this._pendingFreeze = undefined
   }
 
   reduceCooldown(time: number) {
-    this._cooldown.tick(time)
+    this._cooldown.reduce(time)
   }
 
-  onFreeze() {
-    if (this.upgrade === SKILL_UPGRADES.benZhen && this.level >= 1) {
-      this._deepActivation.add()
+  onActivate() {
+    // 2秒内重复触发玄冰激化不吞激化，提前结算上一次尚未触发的冻结
+    while (this._pendingFreeze) {
+      this._pendingFreeze = undefined
+      this.settleFreeze()
     }
-  }
 
-  onColdSpikeDamage(count: number) {
-    if (this.upgrade === SKILL_UPGRADES.lingTong && this.level >= 3) {
-      this.reduceCooldown(count * 0.8)
-    }
+    this.core.ice.add(
+      ACTIVATION_FIRST_DAMAGE * this.activationDamageMultiplier,
+      1,
+      '玄冰激化',
+    )
+    getCard<LinShuangHanYong>(
+      this.core,
+      CARD_IDS.linShuangHanYong,
+    )?.onActivation()
+
+    const session: FreezeSession = {}
+    this._pendingFreeze = session
+    this.core.queue.enqueue(() => {
+      if (this._pendingFreeze !== session) return
+      this._pendingFreeze = undefined
+      this.settleFreeze()
+    }, FREEZE_DELAY)
   }
 
   tick() {
@@ -72,43 +70,77 @@ export class NingBingShuangHua extends Card {
     this._cooldown.tick()
   }
 
+  private get activationDamageMultiplier() {
+    const rainMultiplier =
+      getCard<ShuangCiHanYu>(this.core, CARD_IDS.shuangCiHanYu)
+        ?.activationDamageMultiplier ?? 1
+    const cuiHuaMultiplier =
+      getCard<CuiHua>(this.core, CARD_IDS.cuiHua)
+        ?.activationDamageMultiplier ?? 1
+    return rainMultiplier * cuiHuaMultiplier
+  }
+
+  private settleFreeze() {
+    const rain = getCard<ShuangCiHanYu>(this.core, CARD_IDS.shuangCiHanYu)
+    rain?.onFreezeCatalysis()
+
+    this.core.ice.add(
+      ACTIVATION_FREEZE_DAMAGE * this.activationDamageMultiplier,
+      1,
+      '玄冰激化·冻结',
+    )
+
+    getCard<LinShuangHanYong>(
+      this.core,
+      CARD_IDS.linShuangHanYong,
+    )?.onFreeze()
+    rain?.onFreeze()
+  }
+
   private cast() {
     deductBaseDamageDuringCast(this.core, CAST_DURATION)
-    if (this.upgrade === SKILL_UPGRADES.benZhen && this.level >= 3) {
-      this._valueBuff.refresh(60)
-    }
-    if (this.upgrade === SKILL_UPGRADES.lingTong && this.level >= 1) {
-      getCard<HanJingCi>(
-        this.core,
-        CARD_IDS.hanJingCi,
-      )?.addLayers(2)
-    }
+    const insightMultiplier = this.core.damage.consumeInsightMultiplier()
     const skillMultiplier =
-      getCard<ShuangCiHanYu>(this.core, CARD_IDS.shuangCiHanYu)
-        ?.skillDamageMultiplier ?? DEFAULT_DAMAGE_MULTIPLIER
-    const insightMultiplier =
-      this.core.damage.consumeInsightMultiplier()
+      getCard<HanChaoBingYong>(this.core, CARD_IDS.hanChaoBingYong)
+        ?.skillDamageMultiplier ?? 1
     const multiplier = skillMultiplier * insightMultiplier
 
     getCard<ShuangHanPoLie>(
       this.core,
       CARD_IDS.shuangHanPoLie,
     )?.onSkillCast()
-    this.settleDamage(1, multiplier)
+    this.settleDamage(1, multiplier, true)
 
     for (let delay = 1; delay <= 3; delay++) {
       this.core.queue.enqueue(() => {
-        this.settleDamage(2, multiplier)
+        this.settleDamage(2, multiplier, false)
       }, delay)
     }
   }
 
-  private settleDamage(count: number, multiplier: number) {
-    this.core.ice.add(
-      DAMAGE_PER_HIT * count * multiplier,
-      count,
-      '玄冰霜华',
-    )
+  private settleDamage(
+    count: number,
+    multiplier: number,
+    isFirstGroup: boolean,
+  ) {
+    for (let index = 0; index < count; index++) {
+      this.core.ice.add(
+        DAMAGE_PER_HIT * this.core.skillEfficiency * multiplier,
+        1,
+        '凝冰霜华',
+      )
+
+      if (isFirstGroup && index === 0) {
+        getCard<GongMing>(this.core, CARD_IDS.gongMing)?.onSkillFirstDamage()
+      }
+
+      this.core.addLingYunValue(LING_YUN_VALUE_PER_HIT)
+      getCard<ShuangHanPoLie>(
+        this.core,
+        CARD_IDS.shuangHanPoLie,
+      )?.onSkillHit(1)
+    }
+
     getCard<HanChaoBingYong>(
       this.core,
       CARD_IDS.hanChaoBingYong,
@@ -117,7 +149,6 @@ export class NingBingShuangHua extends Card {
 
   reset() {
     this._cooldown.reset()
-    this._deepActivation.reset()
-    this._valueBuff.reset()
+    this._pendingFreeze = undefined
   }
 }

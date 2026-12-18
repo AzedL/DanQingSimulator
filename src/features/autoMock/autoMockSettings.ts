@@ -1,7 +1,4 @@
-import {
-  CARD_IDS,
-  type CardId,
-} from '../../kernel'
+import { CARD_IDS, type CardId } from '../../kernel'
 import { AUTO_MOCK_MAX_COMBINATIONS } from '../config/simulatorDefaults'
 
 declare global {
@@ -11,19 +8,20 @@ declare global {
 }
 
 export const AUTO_MOCK_RECOMMENDED_WHITELIST: CardId[] = [
-  CARD_IDS.lieYanFenShen,
-  CARD_IDS.tianHuoYunXing,
+  CARD_IDS.lieYanTuXi,
   CARD_IDS.hanChaoBingYong,
+  CARD_IDS.hanBingFengBao,
+  CARD_IDS.shenMuTou,
+  CARD_IDS.lieDiBeng,
   CARD_IDS.wuLeiZhu,
-  CARD_IDS.cangLinFuSheng,
+  CARD_IDS.jingLeiJi,
 ]
 
 if (
   typeof window !== 'undefined' &&
   window.AUTO_MOCK_MAX_COMBINATIONS === undefined
 ) {
-  window.AUTO_MOCK_MAX_COMBINATIONS =
-    AUTO_MOCK_MAX_COMBINATIONS
+  window.AUTO_MOCK_MAX_COMBINATIONS = AUTO_MOCK_MAX_COMBINATIONS
 }
 
 export function getAutoMockMaxCombinations() {

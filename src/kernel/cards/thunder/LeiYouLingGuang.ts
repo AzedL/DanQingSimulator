@@ -1,25 +1,38 @@
 import type { Core } from '../../core/Core'
 import { CooldownTime } from '../../utils/CooldownTime'
-import { RefreshableBuff } from '../../utils/RefreshableBuff'
-import { Card } from '../Card'
+import { RefreshablePeriodicEffect } from '../../utils/RefreshablePeriodicEffect'
+import { Card, type SkillCard } from '../Card'
 import { CARD_IDS } from '../cardIds'
-import { SKILL_UPGRADES } from '../skillUpgrades'
+import type { CuiHua } from '../jianxinshi/CuiHua'
+import type { GongMing } from '../jianxinshi/GongMing'
+import type { LeiJue } from '../jianxinshi/LeiJue'
 import { deductBaseDamageDuringCast, getCard } from '../shared'
-import type { TianLeiHuYou } from './ly/TianLeiHuYou'
-import { triggerChainLightning } from './shared'
+import type { JingLeiJi } from './ly/JingLeiJi'
+import type { JiuXiaoLeiDong } from './ly/JiuXiaoLeiDong'
+import type { LeiBaoYunYong } from './ly/LeiBaoYunYong'
+import type { LeiTingZhenJi } from './ly/LeiTingZhenJi'
 
-const DAMAGE = 187960
+const SHOCK_DAMAGE = 216000
+// Note: 连锁闪电实测仅造成面板 64800 的 55%（35640），为当前游戏内 Bug（Bug #3）。
+const CHAIN_LIGHTNING_DAMAGE = 64800 * 0.55
+const CHAIN_LIGHTNING_COUNT = 5
+const CHAIN_LIGHTNING_INTERVAL = 2
+const CHAIN_LIGHTNING_LING_YUN_VALUE = 1500
 const CAST_DURATION = 1.3
 const CAST_DELAY = 1
-const COOLDOWN = 60
-const TOTAL_COOLDOWN = COOLDOWN + CAST_DELAY
+const BASE_COOLDOWN = 60
+const TOTAL_COOLDOWN = BASE_COOLDOWN + CAST_DELAY
+const ACTIVATION_DIRECT_DAMAGE = 128073
+const ACTIVATION_DOT_DAMAGE = 7274
+const ACTIVATION_DOT_DURATION = 30
 
-export class LeiYouLingGuang extends Card {
+export class LeiYouLingGuang extends Card implements SkillCard {
+  readonly isSkill = true as const
+  readonly baseCooldown = BASE_COOLDOWN
   declare private _cooldown: CooldownTime
-  declare private _activationBuff: RefreshableBuff
-  declare private _spearHits: number
-  declare private _lingTongActive: boolean
   declare private _isFirstCast: boolean
+  declare private _isCasting: boolean
+  declare private _activationDot: RefreshablePeriodicEffect
 
   constructor(core: Core, level: number) {
     super(core, 'active', CARD_IDS.leiYouLingGuang, '雷佑灵光', level)
@@ -27,45 +40,43 @@ export class LeiYouLingGuang extends Card {
 
   protected init() {
     this._isFirstCast = true
+    this._isCasting = false
     this._cooldown = new CooldownTime(TOTAL_COOLDOWN, true)
-    this._spearHits = 0
-    this._lingTongActive = false
-    this._activationBuff = new RefreshableBuff(this.core.queue, {
-      onStart: () => this.core.damage.addSkillBoost(0.2),
-      onEnd: () => this.core.damage.removeSkillBoost(0.2),
+    this._activationDot = new RefreshablePeriodicEffect(this.core.queue, {
+      onTick: () => {
+        this.core.thunder.add(
+          ACTIVATION_DOT_DAMAGE * this.activationDamageMultiplier,
+          1,
+          '神雷激化',
+          '持续',
+        )
+      },
     })
   }
 
-  get activationDamageMultiplier() {
-    return this.upgrade === SKILL_UPGRADES.benZhen && this.level >= 2 ? 1.1 : 1
+  reduceCooldown(time: number) {
+    if (this._isCasting) return
+    this._cooldown.reduce(time)
   }
 
-  get activationValueMultiplier() {
-    return this.upgrade === SKILL_UPGRADES.benZhen && this.level >= 3 ? 2 : 1
-  }
+  onActivate() {
+    getCard<LeiJue>(this.core, CARD_IDS.leiJue)?.onThunderActivation()
 
-  get extraSpearCount() {
-    return this.upgrade === SKILL_UPGRADES.lingTong &&
-      this.level >= 3 &&
-      this._lingTongActive
-      ? 1
-      : 0
-  }
+    this.core.thunder.add(
+      ACTIVATION_DIRECT_DAMAGE * this.activationDamageMultiplier,
+      1,
+      '神雷激化',
+    )
+    this._activationDot.refresh(1, ACTIVATION_DOT_DURATION)
 
-  onSpearHit(count: number) {
-    if (this.upgrade !== SKILL_UPGRADES.lingTong || this.level < 1) return
-
-    this._spearHits += count
-    while (this._spearHits >= 50) {
-      this._spearHits -= 50
-      this.core.thunder.add(68154, 1, '雷暴')
-    }
-  }
-
-  onActivation() {
-    if (this.upgrade === SKILL_UPGRADES.benZhen && this.level >= 1) {
-      this._activationBuff.refresh(5)
-    }
+    getCard<JiuXiaoLeiDong>(
+      this.core,
+      CARD_IDS.jiuXiaoLeiDong,
+    )?.onActivation()
+    getCard<LeiTingZhenJi>(
+      this.core,
+      CARD_IDS.leiTingZhenJi,
+    )?.onActivation()
   }
 
   tick() {
@@ -73,8 +84,11 @@ export class LeiYouLingGuang extends Card {
     this._cooldown.tick()
   }
 
-  reduceCooldown(time: number) {
-    this._cooldown.tick(time)
+  private get activationDamageMultiplier() {
+    return (
+      getCard<CuiHua>(this.core, CARD_IDS.cuiHua)
+        ?.activationDamageMultiplier ?? 1
+    )
   }
 
   private cast() {
@@ -87,48 +101,42 @@ export class LeiYouLingGuang extends Card {
       return
     }
 
+    this._isCasting = true
     deductBaseDamageDuringCast(this.core, CAST_DURATION)
     this.core.queue.enqueue(() => {
+      this._isCasting = false
       this.settleSkillEffect(insightMultiplier)
     }, CAST_DELAY)
   }
 
   private settleSkillEffect(insightMultiplier: number) {
-    for (let index = 1; index <= 5; index++) {
-      this.core.queue.enqueue(() => {
-        triggerChainLightning(this.core, {
-          key: '连锁闪电-雷佑灵光',
-          allowOverload: false,
-        })
-      }, index * 2)
-    }
-
-    getCard<TianLeiHuYou>(
-      this.core,
-      CARD_IDS.tianLeiHuYou,
-    )?.onSkillDamage()
-
     this.core.thunder.add(
-      DAMAGE *
-        (this.upgrade === SKILL_UPGRADES.lingTong && this.level >= 2 ? 1.1 : 1) *
-        insightMultiplier,
+      SHOCK_DAMAGE * this.core.skillEfficiency * insightMultiplier,
       1,
       '雷佑灵光',
     )
+    getCard<GongMing>(this.core, CARD_IDS.gongMing)?.onSkillFirstDamage()
+    getCard<LeiBaoYunYong>(
+      this.core,
+      CARD_IDS.leiBaoYunYong,
+    )?.onSkillCast()
 
-    if (this.upgrade === SKILL_UPGRADES.lingTong && this.level >= 3) {
-      this._lingTongActive = true
+    for (let index = 1; index <= CHAIN_LIGHTNING_COUNT; index++) {
       this.core.queue.enqueue(() => {
-        this._lingTongActive = false
-      }, 10)
+        this.core.thunder.add(CHAIN_LIGHTNING_DAMAGE, 1, '连锁闪电')
+        this.core.addLingYunValue(CHAIN_LIGHTNING_LING_YUN_VALUE)
+        getCard<JingLeiJi>(
+          this.core,
+          CARD_IDS.jingLeiJi,
+        )?.onChainLightning()
+      }, index * CHAIN_LIGHTNING_INTERVAL)
     }
   }
 
   reset() {
     this._isFirstCast = true
+    this._isCasting = false
     this._cooldown.reset()
-    this._activationBuff.reset()
-    this._spearHits = 0
-    this._lingTongActive = false
+    this._activationDot.reset()
   }
 }

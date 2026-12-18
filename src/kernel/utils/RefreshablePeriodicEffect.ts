@@ -25,6 +25,11 @@ export class RefreshablePeriodicEffect {
 
   refresh(interval: number, totalTicks: number) {
     const coveredRemainingTicks = this._current?.remainingTicks
+    if (totalTicks <= 0) {
+      this._current = undefined
+      return coveredRemainingTicks
+    }
+
     const session = { interval, remainingTicks: totalTicks }
 
     this._current = session
@@ -41,7 +46,7 @@ export class RefreshablePeriodicEffect {
     if (this._current !== session) return
 
     session.remainingTicks--
-    const ended = session.remainingTicks === 0
+    const ended = session.remainingTicks <= 0
 
     if (ended) {
       this._current = undefined

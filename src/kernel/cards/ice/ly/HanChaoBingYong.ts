@@ -2,10 +2,10 @@ import type { Core } from '../../../core/Core'
 import { CooldownTime } from '../../../utils/CooldownTime'
 import { Card } from '../../Card'
 import { CARD_IDS } from '../../cardIds'
-import { getCard } from '../../shared'
-import type { ShangGuanCe } from '../dq/ShangGuanCe'
 
 const MULTIPLIER = [0, 1, 1.375, 1.75, 2.125, 2.5]
+const BASE_DAMAGE = 71930
+const COOLDOWN = 20
 
 export class HanChaoBingYong extends Card {
   declare private _damage: number
@@ -16,8 +16,12 @@ export class HanChaoBingYong extends Card {
   }
 
   protected init() {
-    this._damage = 38144 * MULTIPLIER[this.level]
-    this._cooldown = new CooldownTime(this.level >= 3 ? 20 : 30, true)
+    this._damage = BASE_DAMAGE * MULTIPLIER[this.level]
+    this._cooldown = new CooldownTime(COOLDOWN, true)
+  }
+
+  get skillDamageMultiplier() {
+    return this.level >= 3 ? 1.3 : 1
   }
 
   tick() {
@@ -31,11 +35,10 @@ export class HanChaoBingYong extends Card {
 
   private trigger() {
     this.core.ice.add(this._damage, 1, '寒潮冰涌')
-    if (this.level >= 3) {
-      getCard<ShangGuanCe>(
-        this.core,
-        CARD_IDS.shangGuanCe,
-      )?.addIceValue(2000)
+    if (this.level >= 5) {
+      this.core.addLingYunValue(2000)
+    } else if (this.level >= 3) {
+      this.core.addLingYunValue(1000)
     }
   }
 

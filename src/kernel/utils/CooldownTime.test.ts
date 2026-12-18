@@ -35,6 +35,32 @@ describe('CooldownTime', () => {
     expect(cooldown.settle()).toBe(true)
   })
 
+  it('reduce 缩短冷却时不保留溢出时间', () => {
+    const cooldown = new CooldownTime(10)
+
+    cooldown.tick(8)
+    cooldown.reduce(5)
+    expect(cooldown.settle()).toBe(true)
+
+    // 溢出 3 秒未保留，需要完整经过 10 秒再次就绪
+    cooldown.tick(9)
+    expect(cooldown.settle()).toBe(false)
+    cooldown.tick(1)
+    expect(cooldown.settle()).toBe(true)
+  })
+
+  it('已就绪时调用 reduce 不会影响下次冷却', () => {
+    const cooldown = new CooldownTime(5, true)
+
+    cooldown.reduce(3)
+    expect(cooldown.settle()).toBe(true)
+
+    cooldown.tick(4)
+    expect(cooldown.settle()).toBe(false)
+    cooldown.tick(1)
+    expect(cooldown.settle()).toBe(true)
+  })
+
   it('传入值为冷却时间倍数时使用默认 tick', () => {
     const cooldown = new CooldownTime(3)
 

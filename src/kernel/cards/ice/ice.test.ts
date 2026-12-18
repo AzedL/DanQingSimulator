@@ -1,39 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getTianGongDamageBoost, TIAN_GONG_CARD_IDS } from '..'
 import { Core, type CardOptions } from '../../core/Core'
-import {
-  getTianGongDamageBoost,
-  TIAN_GONG_CARD_IDS,
-} from '..'
-import type { CardId } from '../Card'
 import { CARD_IDS } from '../cardIds'
-import { ShangGuanCe } from './dq/ShangGuanCe'
-import { settleFracture } from './dq/ZuoGui'
-import { HanChaoBingYong } from './ly/HanChaoBingYong'
-import { HanJingCi } from './ly/HanJingCi'
-import { LinShuangHanYong } from './ly/LinShuangHanYong'
-import { ShuangCiHanYu } from './ly/ShuangCiHanYu'
-import { ShuangHanPoLie } from './ly/ShuangHanPoLie'
 
 function createCore(
-  options: CardOptions[],
+  cards: CardOptions[],
   duration: number,
   useRandom = false,
   sustainedDps = 0,
 ) {
   return new Core({
-    cards: options,
+    cards,
     duration,
-    burstDps: 0,
     sustainedDps,
     useRandom,
   })
 }
 
-function card<T>(core: Core, id: CardId) {
-  return core.cardsMap.get(id) as T
-}
-
-function damage(core: Core, key: string) {
+function iceDamage(core: Core, key: string) {
   const value = core.damage.output().damageMap[key] ?? 0
   if (key === '本体伤害扣减') return value
 
@@ -41,7 +25,7 @@ function damage(core: Core, key: string) {
     (
       value /
       (1 + getTianGongDamageBoost(core, TIAN_GONG_CARD_IDS.ice))
-    ).toFixed(9),
+    ).toFixed(6),
   )
 }
 
@@ -49,12 +33,19 @@ function count(core: Core, key: string) {
   return core.damage.output().countMap[key] ?? 0
 }
 
+function advanceQueue(core: Core, seconds: number) {
+  const steps = Math.round(seconds * 2)
+  for (let i = 0; i < steps; i++) {
+    core.queue.process(0.5)
+  }
+}
+
 afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('玄冰技能', () => {
-  it('玄冰霜华施法4秒逐秒扣减本体伤害', () => {
+describe('玄冰系 v3', () => {
+  it('凝冰霜华 4 秒引导造成 7 段伤害并逐段累加 600 灵蕴值（共 4200）', () => {
     const core = createCore(
       [{ id: CARD_IDS.ningBingShuangHua, level: 0 }],
       4,
@@ -64,399 +55,103 @@ describe('玄冰技能', () => {
 
     core.exec()
 
-    expect(damage(core, '本体伤害扣减')).toBe(-400)
-    expect(count(core, '本体伤害扣减')).toBe(4)
+    expect(iceDamage(core, '本体伤害扣减')).toBe(-400)
+    expect(count(core, '凝冰霜华')).toBe(7)
+    expect(iceDamage(core, '凝冰霜华')).toBe(114286 * 7)
+    expect(core.lingYunValue).toBe(4200)
   })
 
-  it('玄冰霜华立即造成首次伤害并在之后3秒各造成2次伤害', () => {
+  it('玄冰激化分为玄冰激化与玄冰激化·冻结，2 秒内重复触发会提前结算上一次冻结', () => {
     const core = createCore(
       [{ id: CARD_IDS.ningBingShuangHua, level: 0 }],
-      4,
+      0,
     )
 
-    core.exec()
+    core.addLingYunValue(10000)
+    expect(count(core, '玄冰激化')).toBe(1)
+    expect(count(core, '玄冰激化·冻结')).toBe(0)
 
-    expect(damage(core, '玄冰霜华')).toBe(495005)
-    expect(count(core, '玄冰霜华')).toBe(7)
-    expect(core.damage.output().damageMapList.map((item) => item['玄冰霜华'])).toEqual([
-      70715,
-      212145,
-      353575,
-      495005,
-    ])
+    core.queue.process(1)
+    core.addLingYunValue(10000)
+    // 提前结算前一次冻结，且新激化立即造成第一段
+    expect(count(core, '玄冰激化')).toBe(2)
+    expect(count(core, '玄冰激化·冻结')).toBe(1)
+
+    core.queue.process(2)
+    expect(count(core, '玄冰激化·冻结')).toBe(2)
+    expect(iceDamage(core, '玄冰激化')).toBe(109754 * 2)
+    expect(iceDamage(core, '玄冰激化·冻结')).toBe(135327 * 2)
   })
 
-  it('玄冰霜华将霜刺寒雨增伤与洞察增伤乘算并消费洞察', () => {
+  it('霜寒破裂伤害名称为玄冰风暴，按 1/1.5/2/2.5 秒结算 4 次，3 级凝冰霜华 7 段减 35 秒 CD 且不保留溢出，5 级开始施法独立触发', () => {
     const core = createCore(
       [
         { id: CARD_IDS.ningBingShuangHua, level: 0 },
-        { id: CARD_IDS.shuangCiHanYu, level: 5 },
+        { id: CARD_IDS.shuangHanPoLie, level: 5 },
       ],
-      4,
-    )
-    core.damage.addInsight(3)
-
-    core.exec()
-
-    expect(damage(core, '玄冰霜华')).toBeCloseTo(495005 * 1.3 * 1.09)
-    expect(core.damage.insightLayers).toBe(0)
-  })
-})
-
-describe('玄冰丹青', () => {
-  it('燕虹首次立即生效并按6秒冷却生成冰箭', () => {
-    const core = createCore([{ id: CARD_IDS.yanHong, level: 0 }], 13)
-
-    core.exec()
-
-    expect(damage(core, '冰箭-燕虹')).toBe(4830 * 3)
-    expect(count(core, '冰箭-燕虹')).toBe(3)
-  })
-
-  it('文敏首次等待冷却加1秒并按燕虹等级生成3枚冰箭', () => {
-    const core = createCore(
-      [
-        { id: CARD_IDS.yanHong, level: 0 },
-        { id: CARD_IDS.wenMin, level: 0 },
-      ],
-      17,
-    )
-
-    core.exec()
-
-    expect(core.damage.output().countMapList[15]['冰箭-文敏']).toBeUndefined()
-    expect(count(core, '冰箭-文敏')).toBe(3)
-    expect(damage(core, '冰箭-文敏')).toBe(4830 * 3 * 1.28)
-  })
-
-  it('未携带燕虹时文敏使用负1级燕虹伤害', () => {
-    const core = createCore([{ id: CARD_IDS.wenMin, level: 0 }], 17)
-
-    core.exec()
-
-    expect(damage(core, '冰箭-文敏')).toBe(4485 * 3 * 1.28)
-  })
-
-  it('文敏与左归对冰箭的增伤乘算并按期望触发碎裂', () => {
-    const core = createCore(
-      [
-        { id: CARD_IDS.yanHong, level: 0 },
-        { id: CARD_IDS.wenMin, level: 0 },
-        { id: CARD_IDS.zuoGui, level: 0 },
-      ],
-      1,
-    )
-
-    core.exec()
-
-    expect(damage(core, '冰箭-燕虹')).toBeCloseTo(4830 * 1.28 * 1.14)
-    expect(damage(core, '碎裂')).toBeCloseTo(8484 * 0.3)
-    expect(count(core, '碎裂')).toBeCloseTo(0.3)
-  })
-
-  it('左归在随机模式逐次判定碎裂', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.1)
-    const core = createCore(
-      [
-        { id: CARD_IDS.yanHong, level: 0 },
-        { id: CARD_IDS.zuoGui, level: 0 },
-      ],
-      1,
-      true,
-    )
-
-    core.exec()
-
-    expect(damage(core, '碎裂')).toBe(8484)
-    expect(count(core, '碎裂')).toBe(1)
-  })
-
-  it('齐昊分四次结算20次玄冰风暴伤害', () => {
-    const core = createCore([{ id: CARD_IDS.qiHao, level: 0 }], 3)
-
-    core.exec()
-
-    expect(damage(core, '玄冰风暴')).toBe(128000)
-    expect(count(core, '玄冰风暴')).toBe(20)
-  })
-
-  it('玄冰风暴随四次伤害分别累加四分之一玄冰值', () => {
-    const first = createCore(
-      [
-        { id: CARD_IDS.qiHao, level: 0 },
-        { id: CARD_IDS.shangGuanCe, level: 0 },
-      ],
-      2,
-    )
-    const complete = createCore(
-      [
-        { id: CARD_IDS.qiHao, level: 0 },
-        { id: CARD_IDS.shangGuanCe, level: 0 },
-      ],
-      3,
-    )
-    const onStorm = vi.spyOn(
-      card<ShangGuanCe>(complete, CARD_IDS.shangGuanCe),
-      'onStorm',
-    )
-
-    first.exec()
-    complete.exec()
-
-    expect(
-      card<ShangGuanCe>(first, CARD_IDS.shangGuanCe).iceValue,
-    ).toBe(700)
-    expect(
-      card<ShangGuanCe>(complete, CARD_IDS.shangGuanCe).iceValue,
-    ).toBe(1400)
-    expect(onStorm.mock.calls).toEqual([
-      [0.25],
-      [0.25],
-      [0.25],
-      [0.25],
-    ])
-  })
-
-  it('每枚冰箭使齐昊冷却缩短2秒', () => {
-    const core = createCore(
-      [
-        { id: CARD_IDS.yanHong, level: 0 },
-        { id: CARD_IDS.qiHao, level: 0 },
-      ],
-      47,
-    )
-
-    core.exec()
-
-    expect(count(core, '玄冰风暴')).toBe(40)
-  })
-
-  it('左归提高玄冰风暴伤害并对20次命中判定碎裂', () => {
-    const core = createCore(
-      [
-        { id: CARD_IDS.qiHao, level: 0 },
-        { id: CARD_IDS.zuoGui, level: 0 },
-        { id: CARD_IDS.shangGuanCe, level: 0 },
-      ],
-      3,
-    )
-
-    core.exec()
-
-    expect(damage(core, '玄冰风暴')).toBeCloseTo(128000 * 1.14)
-    expect(damage(core, '碎裂')).toBeCloseTo(8484 * 20 * 0.3)
-    expect(card<ShangGuanCe>(core, CARD_IDS.shangGuanCe).iceValue).toBe(
-      1400 + 140 * 20 * 0.3,
-    )
-  })
-
-  it('上官策保留溢出的玄冰值并允许玄冰激化多次触发', () => {
-    const core = createCore([{ id: CARD_IDS.shangGuanCe, level: 0 }], 2)
-    const shangGuanCe = card<ShangGuanCe>(core, CARD_IDS.shangGuanCe)
-
-    shangGuanCe.addIceValue(25000)
-    core.exec()
-
-    expect(shangGuanCe.iceValue).toBe(5000)
-    expect(damage(core, '玄冰激化')).toBe((43534 + 85327) * 2)
-    expect(count(core, '玄冰激化')).toBe(4)
-  })
-})
-
-describe('玄冰灵韵', () => {
-  it('寒晶刺每累计10枚冰箭立即消耗效果并结算3枚寒晶刺', () => {
-    const core = createCore([{ id: CARD_IDS.hanJingCi, level: 3 }], 0)
-    const spike = card<HanJingCi>(core, CARD_IDS.hanJingCi)
-
-    spike.onIceArrow(10)
-
-    expect(damage(core, '寒晶刺')).toBe(10992 * 1.75 * 3)
-    expect(count(core, '寒晶刺')).toBe(3)
-    expect(damage(core, '碎裂-寒晶刺')).toBe(7878 * 3)
-    expect(count(core, '碎裂-寒晶刺')).toBe(3)
-  })
-
-  it('寒晶刺5在召唤冰霜元素时获得并立即消费2层效果', () => {
-    const core = createCore(
-      [
-        { id: CARD_IDS.qiHao, level: 0 },
-        { id: CARD_IDS.hanJingCi, level: 5 },
-      ],
-      1,
-    )
-
-    core.exec()
-
-    expect(damage(core, '寒晶刺')).toBe(10992 * 2.5 * 6)
-    expect(count(core, '寒晶刺')).toBe(6)
-  })
-
-  it('霜寒破裂3在冰霜元素出现时立即结算并附加3次固定伤害', () => {
-    const core = createCore(
-      [
-        { id: CARD_IDS.qiHao, level: 0 },
-        { id: CARD_IDS.shuangHanPoLie, level: 3 },
-      ],
-      7,
-    )
-
-    core.exec()
-
-    expect(damage(core, '霜寒破裂')).toBe(60632 * 1.75)
-    expect(count(core, '霜寒破裂')).toBe(1)
-    expect(damage(core, '霜寒破裂3')).toBe(76692)
-    expect(count(core, '霜寒破裂3')).toBe(3)
-  })
-
-  it('霜寒破裂3使用通用叠层模型合并多层伤害', () => {
-    const core = createCore(
-      [{ id: CARD_IDS.shuangHanPoLie, level: 3 }],
       9,
     )
-    const fracture = card<ShuangHanPoLie>(core, CARD_IDS.shuangHanPoLie)
-
-    fracture.onFrostElement()
-    core.queue.enqueue(() => {
-      fracture.onFrostElement()
-    }, 1)
 
     core.exec()
 
-    expect(count(core, '霜寒破裂')).toBe(2)
-    expect(damage(core, '霜寒破裂3')).toBe(76692 * 2)
+    // t=0 周期触发(1) + t=0 5级独立触发(2) + t=5 减CD后触发(3)，每次 20 次命中共 60 次
+    expect(count(core, '玄冰风暴')).toBe(60)
+    expect(iceDamage(core, '玄冰风暴')).toBeCloseTo(127420 * 2.5 * 3, 2)
   })
 
-  it('霜寒破裂5使玄冰霜华额外召唤冰霜元素并使用齐昊负1级伤害', () => {
+  it('凛霜寒涌按固定 2 秒、5 秒时间轴结算，不受重复激化冻结提前影响；3 级由冻结累加 3000 灵蕴值', () => {
     const core = createCore(
       [
         { id: CARD_IDS.ningBingShuangHua, level: 0 },
-        { id: CARD_IDS.shuangHanPoLie, level: 5 },
+        { id: CARD_IDS.linShuangHanYong, level: 5 },
       ],
-      3,
+      0,
     )
 
-    core.exec()
+    core.addLingYunValue(10000)
+    core.queue.process(1)
+    core.addLingYunValue(10000)
+    // 冻结提前结算并由冻结累加 3000，此时第 1 次凛霜寒涌尚未到 2 秒
+    expect(core.lingYunValue).toBe(3000)
+    expect(count(core, '凛霜寒涌')).toBe(0)
 
-    expect(damage(core, '霜寒破裂')).toBe(60632 * 2.5)
-    expect(damage(core, '玄冰风暴-霜寒破裂')).toBe(118660)
-    expect(count(core, '玄冰风暴-霜寒破裂')).toBe(20)
+    core.queue.process(5)
+    expect(count(core, '凛霜寒涌')).toBe(4)
+    expect(iceDamage(core, '凛霜寒涌')).toBe(72378 * 2.5 * 4)
+    expect(core.lingYunValue).toBe(6000)
   })
 
-  it('霜寒破裂5携带齐昊时使用当前等级玄冰风暴伤害', () => {
-    const core = createCore(
+  it('霜刺寒雨 3 级在冻结瞬间挂灵蕴催化（加成同帧冻结 3000 灵蕴值为 3300），仅 5 级对两段激化均生效 +50%', () => {
+    const core4 = createCore(
       [
         { id: CARD_IDS.ningBingShuangHua, level: 0 },
-        { id: CARD_IDS.qiHao, level: 0 },
-        { id: CARD_IDS.shuangHanPoLie, level: 5 },
-      ],
-      3,
-    )
-
-    core.exec()
-
-    expect(damage(core, '玄冰风暴-霜寒破裂')).toBe(128000)
-  })
-
-  it('凛霜寒涌2提高玄冰激化两段伤害15%', () => {
-    const core = createCore(
-      [
-        { id: CARD_IDS.shangGuanCe, level: 0 },
-        { id: CARD_IDS.linShuangHanYong, level: 2 },
-      ],
-      3,
-    )
-
-    card<ShangGuanCe>(core, CARD_IDS.shangGuanCe).addIceValue(10000)
-    core.exec()
-
-    expect(damage(core, '玄冰激化')).toBeCloseTo((43534 + 85327) * 1.15)
-    expect(damage(core, '凛霜寒涌')).toBe(75540 * 1.375)
-  })
-
-  it('凛霜寒涌3同步冻结结算并提高玄冰激化两段伤害', () => {
-    const core = createCore(
-      [
-        { id: CARD_IDS.shangGuanCe, level: 0 },
+        { id: CARD_IDS.shuangCiHanYu, level: 4 },
         { id: CARD_IDS.linShuangHanYong, level: 3 },
       ],
-      3,
+      0,
     )
+    core4.addLingYunValue(10000)
+    advanceQueue(core4, 3)
+    expect(iceDamage(core4, '玄冰激化')).toBe(109754)
+    expect(iceDamage(core4, '玄冰激化·冻结')).toBe(135327)
+    expect(core4.lingYunValue).toBeCloseTo(3300)
 
-    card<ShangGuanCe>(core, CARD_IDS.shangGuanCe).addIceValue(10000)
-    core.exec()
-
-    expect(damage(core, '玄冰激化')).toBeCloseTo((43534 + 85327) * 1.5)
-    expect(damage(core, '凛霜寒涌')).toBe(75540 * 1.75)
-  })
-
-  it('凛霜寒涌5在冻结时累加3000玄冰值', () => {
-    const core = createCore(
+    const core5 = createCore(
       [
-        { id: CARD_IDS.shangGuanCe, level: 0 },
-        { id: CARD_IDS.linShuangHanYong, level: 5 },
-      ],
-      3,
-    )
-    const shangGuanCe = card<ShangGuanCe>(core, CARD_IDS.shangGuanCe)
-
-    shangGuanCe.addIceValue(10000)
-    core.exec()
-
-    expect(shangGuanCe.iceValue).toBe(3000)
-  })
-
-  it('凛霜寒涌5级冻结回充3000玄冰值成功触发下一次激化', () => {
-    const core = createCore(
-      [
-        { id: CARD_IDS.shangGuanCe, level: 0 },
-        { id: CARD_IDS.linShuangHanYong, level: 5 },
-      ],
-      6,
-    )
-    const shangGuanCe = card<ShangGuanCe>(core, CARD_IDS.shangGuanCe)
-
-    shangGuanCe.addIceValue(17000)
-    core.exec()
-
-    expect(shangGuanCe.iceValue).toBe(3000)
-    expect(count(core, '玄冰激化')).toBe(4)
-    expect(count(core, '凛霜寒涌')).toBe(2)
-  })
-
-  it('霜刺寒雨5在冻结1秒后结算5次伤害并获得3层洞察', () => {
-    const core = createCore(
-      [
-        { id: CARD_IDS.shangGuanCe, level: 0 },
+        { id: CARD_IDS.ningBingShuangHua, level: 0 },
         { id: CARD_IDS.shuangCiHanYu, level: 5 },
       ],
-      4,
+      0,
     )
-
-    card<ShangGuanCe>(core, CARD_IDS.shangGuanCe).addIceValue(10000)
-    core.exec()
-
-    expect(damage(core, '霜刺寒雨')).toBe(81740 * 2.5)
-    expect(count(core, '霜刺寒雨')).toBe(5)
-    expect(core.damage.insightLayers).toBe(3)
+    core5.addLingYunValue(10000)
+    advanceQueue(core5, 3)
+    expect(iceDamage(core5, '玄冰激化')).toBeCloseTo(109754 * 1.5, 2)
+    expect(iceDamage(core5, '玄冰激化·冻结')).toBeCloseTo(135327 * 1.5, 2)
+    expect(iceDamage(core5, '霜刺寒雨')).toBe(95955 * 2.5)
+    expect(count(core5, '霜刺寒雨')).toBe(5)
   })
 
-  it('寒潮冰涌3立即生效并改为20秒冷却且每次累加2000玄冰值', () => {
-    const core = createCore(
-      [
-        { id: CARD_IDS.shangGuanCe, level: 0 },
-        { id: CARD_IDS.hanChaoBingYong, level: 3 },
-      ],
-      21,
-    )
-
-    core.exec()
-
-    expect(damage(core, '寒潮冰涌')).toBe(38144 * 1.75 * 2)
-    expect(count(core, '寒潮冰涌')).toBe(2)
-    expect(card<ShangGuanCe>(core, CARD_IDS.shangGuanCe).iceValue).toBe(4000)
-  })
-
-  it('寒潮冰涌5在玄冰霜华4个伤害时点各触发1次且不影响正常冷却', () => {
+  it('寒潮冰涌 5 级在凝冰霜华期间额外释放 4 道且所有寒潮均累加 2000 灵蕴值，3 级与洞察乘算', () => {
     const core = createCore(
       [
         { id: CARD_IDS.ningBingShuangHua, level: 0 },
@@ -464,71 +159,34 @@ describe('玄冰灵韵', () => {
       ],
       4,
     )
+    core.damage.addInsight(5)
 
     core.exec()
 
-    expect(damage(core, '寒潮冰涌')).toBe(38144 * 2.5 * 5)
+    // t=0 周期 1 道 + 凝冰期间 4 道 = 5 道
     expect(count(core, '寒潮冰涌')).toBe(5)
+    expect(iceDamage(core, '寒潮冰涌')).toBe(71930 * 2.5 * 5)
+    expect(iceDamage(core, '凝冰霜华')).toBeCloseTo(
+      114286 * 7 * 1.3 * 1.15,
+      2,
+    )
+    // 5 道 * 2000 + 凝冰 4200 = 14200 -> 1 次激化剩 4200
+    expect(count(core, '玄冰激化')).toBe(1)
+    expect(core.lingYunValue).toBe(4200)
   })
 
-  it('重置后清空玄冰卡片状态并恢复首次触发行为', () => {
-    const core = createCore(
-      [
-        { id: CARD_IDS.yanHong, level: 0 },
-        { id: CARD_IDS.qiHao, level: 0 },
-        { id: CARD_IDS.shangGuanCe, level: 0 },
-        { id: CARD_IDS.hanJingCi, level: 1 },
-        { id: CARD_IDS.hanChaoBingYong, level: 1 },
-      ],
-      1,
-    )
-    const shangGuanCe = card<ShangGuanCe>(core, CARD_IDS.shangGuanCe)
+  it('寒冰风暴第 0 秒立即触发且第 0 秒首跳，1 级共 7 跳、5 级共 11 跳累加 3300 灵蕴值且碎裂不吃等级倍率', () => {
+    const core1 = createCore([{ id: CARD_IDS.hanBingFengBao, level: 1 }], 7)
+    core1.exec()
+    expect(count(core1, '寒冰风暴')).toBe(7)
+    expect(iceDamage(core1, '寒冰风暴')).toBe(15370 * 7)
 
-    core.exec()
-    shangGuanCe.addIceValue(5000)
-    card<HanJingCi>(core, CARD_IDS.hanJingCi).onIceArrow(5)
-    core.reset()
-    core.exec()
-
-    expect(shangGuanCe.iceValue).toBe(140)
-    expect(count(core, '冰箭-燕虹')).toBe(1)
-    expect(count(core, '寒潮冰涌')).toBe(1)
-  })
-
-  it('低等级灵韵不触发未解锁的升级效果', () => {
-    const core = createCore(
-      [
-        { id: CARD_IDS.ningBingShuangHua, level: 0 },
-        { id: CARD_IDS.wenMin, level: 0 },
-        { id: CARD_IDS.zuoGui, level: 0 },
-        { id: CARD_IDS.hanJingCi, level: 1 },
-        { id: CARD_IDS.shuangHanPoLie, level: 1 },
-        { id: CARD_IDS.linShuangHanYong, level: 1 },
-        { id: CARD_IDS.shuangCiHanYu, level: 1 },
-        { id: CARD_IDS.hanChaoBingYong, level: 1 },
-      ],
-      0,
-    )
-    const spike = card<HanJingCi>(core, CARD_IDS.hanJingCi)
-    const fracture = card<ShuangHanPoLie>(core, CARD_IDS.shuangHanPoLie)
-    const cold = card<LinShuangHanYong>(core, CARD_IDS.linShuangHanYong)
-    const rain = card<ShuangCiHanYu>(core, CARD_IDS.shuangCiHanYu)
-    const tide = card<HanChaoBingYong>(core, CARD_IDS.hanChaoBingYong)
-
-    spike.onFrostElement()
-    fracture.onFrostElement()
-    fracture.onSkillCast()
-    cold.onFreeze()
-    rain.onFreeze()
-    tide.onSkillDamageGroup()
-    settleFracture(core, 0)
-
-    expect(count(core, '寒晶刺')).toBe(0)
-    expect(count(core, '霜寒破裂3')).toBe(0)
-    expect(cold.activationDamageMultiplier).toBe(1)
-    expect(rain.skillDamageMultiplier).toBe(1)
-    expect(core.damage.insightLayers).toBe(0)
-
-    core.reset()
+    const core5 = createCore([{ id: CARD_IDS.hanBingFengBao, level: 5 }], 11)
+    core5.exec()
+    expect(count(core5, '寒冰风暴')).toBe(11)
+    expect(iceDamage(core5, '寒冰风暴')).toBe(15370 * 2.5 * 11)
+    expect(count(core5, '寒冰风暴-5级')).toBeCloseTo(5.5)
+    expect(iceDamage(core5, '寒冰风暴-5级')).toBeCloseTo(54509 * 5.5, 2)
+    expect(core5.lingYunValue).toBe(3300)
   })
 })

@@ -1,21 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  SKILL_UPGRADES,
-  type CardId,
-  type CardOptions,
-  type CoreOptions,
-  type SkillUpgrade,
-} from '@/kernel'
+import type { CardId, CardOptions, CoreOptions } from '@/kernel'
 import { toInt } from '@/kernel/utils/math'
 import {
-  danQingList,
+  jianXinShiList,
   lingYunList,
   skillList,
   type CardGroup,
+  type ManualJianXinShiSelection,
 } from '@/features/config/simulatorUi'
-import {
-  AUTO_MOCK_TOP_RESULT_COUNT,
-} from '@/features/config/simulatorDefaults'
+import { AUTO_MOCK_TOP_RESULT_COUNT } from '@/features/config/simulatorDefaults'
 import { getAutoMockMaxCombinations } from './autoMockSettings'
 import {
   mergeAutoMockResults,
@@ -23,43 +16,35 @@ import {
   type AutoMockResult,
 } from './autoMock'
 import { getAutoMockWorkerCount } from './autoMockWorkerPool'
-import lang from '@/lang/lang'
 import type {
   AutoMockWorkerError,
   AutoMockWorkerSuccess,
 } from './autoMock.worker'
 
 const cardNames = new Map(
-  [...skillList, ...lingYunList].map((card) => [
+  [...skillList, ...jianXinShiList, ...lingYunList].map((card) => [
     card.value,
     card.label,
   ]),
 )
 const skillIds = new Set(skillList.map((card) => card.value))
-const danQingNames = new Map(
-  danQingList.map((card) => [card.value, card.label]),
-)
+const jianXinShiIdsSet = new Set(jianXinShiList.map((card) => card.value))
 
 function formatAutoMockCard(card: CardOptions) {
   const name = cardNames.get(card.id) ?? card.id
-  if (!skillIds.has(card.id)) return `${name}${card.level}级`
-  if (!card.upgrade || card.level === 0) return name
-
-  const upgradeName =
-    card.upgrade === SKILL_UPGRADES.benZhen
-      ? lang.benZhen
-      : lang.lingTong
-  return `${name}·${upgradeName}${card.level}级`
+  if (skillIds.has(card.id)) return name
+  return `${name}${card.level}级`
 }
 
 export interface AutoMockViewItem {
+  combinationIndex: number
   cards: string
   damage: number
   dps: number
   cardOptions: CardOptions[]
   skillGroup: CardGroup
-  skillUpgrade: SkillUpgrade
-  skillUpgradeLevel: number
+  jianXinShi: ManualJianXinShiSelection
+  jianXinShiLevel: number
 }
 
 export function useAutoMock(
@@ -67,17 +52,14 @@ export function useAutoMock(
   targetCardIds: CardId[],
   additionalValue: string,
   whitelistEnabled: boolean,
-  skillCardId: CardId,
-  skillUpgrades: SkillUpgrade[],
+  jianXinShiIds: (CardId | undefined)[],
+  jianXinShiLevel: number,
 ) {
   const [autoMockLengthOverflow, setAutoMockLengthOverflow] =
     useState(false)
+  const [autoMockError, setAutoMockError] = useState('')
   const [autoMockCurrent, setAutoMockCurrent] = useState(0)
   const [items, setItems] = useState<AutoMockItem[]>([])
-  const [
-    autoMockDanQingCombination,
-    setAutoMockDanQingCombination,
-  ] = useState('')
   const [isAutoMockRunning, setIsAutoMockRunning] = useState(false)
   const workersRef = useRef<Worker[]>([])
   const requestIdRef = useRef(0)
@@ -88,23 +70,31 @@ export function useAutoMock(
         const skill = skillList.find((card) =>
           item.cards.some((itemCard) => itemCard.id === card.value),
         )!
-        const skillCard = item.cards.find(
-          (card) => card.id === skill.value,
-        )!
+        const skillCard = item.cards.find((card) =>
+          skillIds.has(card.id),
+        )
+        const jianXinShiCard = item.cards.find((card) =>
+          jianXinShiIdsSet.has(card.id),
+        )
+        const lingYunCardOptions = item.cards.filter(
+          (card) =>
+            !skillIds.has(card.id) && !jianXinShiIdsSet.has(card.id),
+        )
+        const orderedCards = [
+          ...(skillCard ? [skillCard] : []),
+          ...(jianXinShiCard ? [jianXinShiCard] : []),
+          ...lingYunCardOptions,
+        ]
 
         return {
-          cards: item.cards
-            .map(formatAutoMockCard)
-            .join(' + '),
+          combinationIndex: item.combinationIndex,
+          cards: orderedCards.map(formatAutoMockCard).join(' + '),
           damage: item.damage,
           dps: item.dps,
-          cardOptions: item.cards.filter(
-            (card) => !skillIds.has(card.id),
-          ),
+          cardOptions: lingYunCardOptions,
           skillGroup: skill.group,
-          skillUpgrade:
-            skillCard.upgrade ?? SKILL_UPGRADES.benZhen,
-          skillUpgradeLevel: skillCard.level,
+          jianXinShi: jianXinShiCard?.id ?? '',
+          jianXinShiLevel: jianXinShiCard?.level ?? 0,
         }
       }),
     [items],
@@ -123,16 +113,7 @@ export function useAutoMock(
     workersRef.current.forEach((worker) => worker.terminate())
     workersRef.current = []
 
-    const pendingDanQingCombination = coreOptions.cards
-      .filter((card) => danQingNames.has(card.id))
-      .map(
-        (card) =>
-          `${danQingNames.get(card.id)}${card.level}级`,
-      )
-      .join(' + ')
-    const isMobile = window.matchMedia(
-      '(pointer: coarse)',
-    ).matches
+    const isMobile = window.matchMedia('(pointer: coarse)').matches
     const workerCount = getAutoMockWorkerCount(
       whitelistEnabled,
       isMobile,
@@ -153,6 +134,7 @@ export function useAutoMock(
       settled = true
       terminateWorkers()
       setIsAutoMockRunning(false)
+      setAutoMockError(message)
       console.error(message)
     }
 
@@ -184,7 +166,6 @@ export function useAutoMock(
       setAutoMockLengthOverflow(result.overflow)
       setItems(result.items)
       setAutoMockCurrent(0)
-      setAutoMockDanQingCombination(pendingDanQingCombination)
       onDone?.()
     }
 
@@ -204,6 +185,7 @@ export function useAutoMock(
         worker.onerror = (event) => fail(event.message)
         workers.push(worker)
       }
+      setAutoMockError('')
       setIsAutoMockRunning(true)
 
       workers.forEach((worker, workerIndex) => {
@@ -211,16 +193,18 @@ export function useAutoMock(
           requestId,
           coreOptions,
           targetCardIds,
-          resultCardIds: [...skillList, ...lingYunList].map(
-            (card) => card.value,
-          ),
-          additionalValue: toInt(additionalValue),
+          resultCardIds: [
+            ...skillList,
+            ...jianXinShiList,
+            ...lingYunList,
+          ].map((card) => card.value),
+          additionalValue: Math.max(0, toInt(additionalValue)),
           maxCombinations,
           topCount,
           workerIndex,
           workerCount,
-          skillCardId,
-          skillUpgrades,
+          jianXinShiIds,
+          jianXinShiLevel,
         })
       })
     } catch (error) {
@@ -230,10 +214,10 @@ export function useAutoMock(
 
   return {
     autoMockLengthOverflow,
+    autoMockError,
     autoMockCurrent,
     setAutoMockCurrent,
     autoMockResult,
-    autoMockDanQingCombination,
     isAutoMockRunning,
     execAutoMock,
   }

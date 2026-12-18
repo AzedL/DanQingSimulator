@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { Core, type CoreOptions } from '../core/Core'
 import { Card, type CardId } from './Card'
 
-const TEST_CARD_ID = 'dq-test' as CardId
+const TEST_CARD_ID = 'ly-test' as CardId
 
 const options: CoreOptions = {
   cards: [],
   duration: 1,
-  burstDps: 0,
   sustainedDps: 0,
   useRandom: false,
 }

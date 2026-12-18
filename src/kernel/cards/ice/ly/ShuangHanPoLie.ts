@@ -1,55 +1,82 @@
 import type { Core } from '../../../core/Core'
-import { StackedEffect } from '../../../utils/StackedEffect'
+import { CooldownTime } from '../../../utils/CooldownTime'
 import { Card } from '../../Card'
 import { CARD_IDS } from '../../cardIds'
+import type { HuanLing } from '../../jianxinshi/HuanLing'
 import { getCard } from '../../shared'
-import { QI_HAO_DEFAULT_DAMAGE, type QiHao } from '../dq/QiHao'
-import { summonFrostElement } from '../shared'
 
 const MULTIPLIER = [0, 1, 1.375, 1.75, 2.125, 2.5]
-const DAMAGE_3 = 76692 / 3
+const BASE_DAMAGE = 127420
+const BASE_COOLDOWN = 40
+const COOLDOWN_REDUCTION_PER_HIT = 5
+const STORM_TICKS = 4
+const HITS_PER_STORM_TICK = 5
 
 export class ShuangHanPoLie extends Card {
   declare private _damage: number
-  declare private _effect: StackedEffect
+  declare private _cooldown: CooldownTime | undefined
 
   constructor(core: Core, level: number) {
-    super(core, 'passive', CARD_IDS.shuangHanPoLie, '霜寒破裂', level)
+    super(core, 'active', CARD_IDS.shuangHanPoLie, '霜寒破裂', level)
   }
 
   protected init() {
-    this._damage = 60632 * MULTIPLIER[this.level]
-    this._effect = new StackedEffect(this.core.queue, {
-      interval: 2,
-      duration: 6,
-      onTick: (layers) => {
-        this.core.ice.add(DAMAGE_3 * layers, 1, '霜寒破裂3')
-      },
-    })
+    this._damage = BASE_DAMAGE * MULTIPLIER[this.level]
+    this._cooldown = undefined
   }
 
-  onFrostElement() {
-    this.core.ice.add(this._damage, 1, '霜寒破裂')
-
-    if (this.level >= 3) {
-      this._effect.add()
-    }
+  tick() {
+    const cooldown = this.ensureCooldown()
+    if (cooldown.settle()) this.summon()
+    cooldown.tick()
   }
 
   onSkillCast() {
-    if (this.level < 5) return
+    if (this.level >= 5) {
+      this.summon()
+    }
+  }
 
-    const damage =
-      getCard<QiHao>(this.core, CARD_IDS.qiHao)?.stormDamage ??
-      QI_HAO_DEFAULT_DAMAGE
-    summonFrostElement(
-      this.core,
-      damage,
-      '玄冰风暴-霜寒破裂',
-    )
+  onSkillHit(hitCount: number) {
+    if (this.level < 3) return
+
+    const cooldown = this.ensureCooldown()
+    for (let index = 0; index < hitCount; index++) {
+      cooldown.reduce(COOLDOWN_REDUCTION_PER_HIT)
+      if (cooldown.settle()) {
+        this.summon()
+      }
+    }
+  }
+
+  private ensureCooldown() {
+    if (!this._cooldown) {
+      const intervalMultiplier =
+        getCard<HuanLing>(this.core, CARD_IDS.huanLing)?.intervalMultiplier ?? 1
+      this._cooldown = new CooldownTime(
+        BASE_COOLDOWN * intervalMultiplier,
+        true,
+      )
+    }
+    return this._cooldown
+  }
+
+  private summon() {
+    getCard<HuanLing>(this.core, CARD_IDS.huanLing)?.onSummon()
+
+    // 复用原齐昊行为：1 / 1.5 / 2 / 2.5 秒结算 4 次，每次 1/4 面板并记 5 次命中
+    for (let index = 0; index < STORM_TICKS; index++) {
+      this.core.queue.enqueue(() => {
+        this.core.ice.add(
+          this._damage / STORM_TICKS,
+          HITS_PER_STORM_TICK,
+          '玄冰风暴',
+        )
+      }, 1 + index * 0.5)
+    }
   }
 
   reset() {
-    this._effect.reset()
+    this._cooldown = undefined
   }
 }

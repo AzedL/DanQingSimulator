@@ -1,13 +1,10 @@
 import { useMemo, useState } from 'react'
 import {
-  CARD_IDS,
   Core,
-  SKILL_UPGRADES,
   type CardId,
   type CardOptions,
   type CoreOptions,
   type DamageOutput,
-  type SkillUpgrade,
 } from '@/kernel'
 import { toInt, toNumber } from '@/kernel/utils/math'
 import {
@@ -15,16 +12,14 @@ import {
   SIMULATION_CONFIG_DEFAULTS,
 } from '@/features/config/simulatorDefaults'
 import {
-  AUTO_MOCK_SKILL_UPGRADES,
+  lingYunList,
   skillCardIds,
-  type AutoMockSkillUpgrade,
+  type AutoMockJianXinShiSelection,
   type CardGroup,
   type CardSelectOption,
+  type ManualJianXinShiSelection,
 } from '@/features/config/simulatorUi'
-import {
-  buildDamageDetails,
-  mergeDamageDetails,
-} from './result'
+import { buildDamageDetails, mergeDamageDetails } from './result'
 
 interface CardSelection {
   id: CardId | ''
@@ -37,19 +32,12 @@ interface ManualResult {
 }
 
 export function useSimulation() {
-  const [burstDps, setBurstDps] = useState(
-    BASIC_CONFIG_DEFAULTS.burstDps,
-  )
   const [sustainedDps, setSustainedDps] = useState(
     BASIC_CONFIG_DEFAULTS.sustainedDps,
   )
-  const [danQingCards, setDanQingCards] = useState<CardSelection[]>([
-    { id: CARD_IDS.xingHongJuYi, level: 6 },
-    { id: CARD_IDS.mengHu, level: 6 },
-    { id: CARD_IDS.suiShou, level: 6 },
-    { id: CARD_IDS.erWeiYaoHu, level: 6 },
-    { id: CARD_IDS.liuWeiMoHu, level: 6 },
-  ])
+  const [skillEfficiency, setSkillEfficiency] = useState(
+    BASIC_CONFIG_DEFAULTS.skillEfficiency,
+  )
   const [lingYunCards, setLingYunCards] = useState<CardSelection[]>([
     { id: '', level: 1 },
   ])
@@ -59,15 +47,15 @@ export function useSimulation() {
   const [skillGroup, setSkillGroup] = useState(
     SIMULATION_CONFIG_DEFAULTS.skillGroup,
   )
-  const [skillUpgrade, setSkillUpgrade] = useState<SkillUpgrade>(
-    SIMULATION_CONFIG_DEFAULTS.skillUpgrade,
+  const [jianXinShi, setJianXinShi] = useState<ManualJianXinShiSelection>(
+    SIMULATION_CONFIG_DEFAULTS.jianXinShi,
   )
-  const [skillUpgradeLevel, setSkillUpgradeLevel] = useState(
-    SIMULATION_CONFIG_DEFAULTS.skillUpgradeLevel,
+  const [jianXinShiLevel, setJianXinShiLevel] = useState(
+    SIMULATION_CONFIG_DEFAULTS.jianXinShiLevel,
   )
-  const [autoMockSkillUpgrade, setAutoMockSkillUpgrade] =
-    useState<AutoMockSkillUpgrade>(
-      SIMULATION_CONFIG_DEFAULTS.autoMockSkillUpgrade,
+  const [autoMockJianXinShi, setAutoMockJianXinShi] =
+    useState<AutoMockJianXinShiSelection>(
+      SIMULATION_CONFIG_DEFAULTS.autoMockJianXinShi,
     )
   const [duration, setDuration] = useState(
     SIMULATION_CONFIG_DEFAULTS.duration,
@@ -78,74 +66,66 @@ export function useSimulation() {
   const [autoMockGroup, setAutoMockGroup] = useState(
     SIMULATION_CONFIG_DEFAULTS.autoMockGroup,
   )
-  const [availableTianGongValue, setAvailableTianGongValue] =
-    useState(SIMULATION_CONFIG_DEFAULTS.availableTianGongValue)
+  const [availableTianGongValue, setAvailableTianGongValue] = useState(
+    SIMULATION_CONFIG_DEFAULTS.availableTianGongValue,
+  )
   const [manualResult, setManualResult] = useState<ManualResult>()
   const [mergeSameNameDamage, setMergeSameNameDamage] = useState(false)
 
   const isAutoMock = currentTab === 'autoMock'
-  const simulationCards = useMemo(
-    () => {
-      const resolvedAutoMockUpgrade: SkillUpgrade =
-        autoMockSkillUpgrade === AUTO_MOCK_SKILL_UPGRADES.both
-          ? SKILL_UPGRADES.benZhen
-          : autoMockSkillUpgrade
-      const skill: CardOptions = {
-        id: skillCardIds[
-          isAutoMock ? autoMockGroup : skillGroup
-        ],
-        level: skillUpgradeLevel,
-        ...(skillUpgradeLevel > 0
-          ? {
-              upgrade:
-                isAutoMock
-                  ? resolvedAutoMockUpgrade
-                  : skillUpgrade,
-            }
-          : {}),
-      }
-      return [
-        skill,
-        ...danQingCards
-          .filter((card): card is CardOptions => card.id !== '')
-          .map(({ id, level }) => ({ id, level })),
-        ...lingYunCards
-          .filter(
-            (card): card is CardOptions =>
-              card.id !== '' && card.level > 0,
-          )
-          .map(({ id, level }) => ({ id, level })),
-      ]
-    },
-    [
-      autoMockGroup,
-      autoMockSkillUpgrade,
-      danQingCards,
-      isAutoMock,
-      lingYunCards,
-      skillGroup,
-      skillUpgrade,
-      skillUpgradeLevel,
-    ],
+  const simulationCards = useMemo(() => {
+    const skill: CardOptions = {
+      id: skillCardIds[isAutoMock ? autoMockGroup : skillGroup],
+      level: 0,
+    }
+    const jianXinShiCards: CardOptions[] =
+      !isAutoMock && jianXinShi && jianXinShiLevel > 0
+        ? [{ id: jianXinShi, level: jianXinShiLevel }]
+        : []
+
+    return [
+      skill,
+      ...jianXinShiCards,
+      ...lingYunCards
+        .filter(
+          (card): card is CardOptions =>
+            card.id !== '' && card.level > 0,
+        )
+        .map(({ id, level }) => ({ id, level })),
+    ]
+  }, [
+    autoMockGroup,
+    isAutoMock,
+    jianXinShi,
+    jianXinShiLevel,
+    lingYunCards,
+    skillGroup,
+  ])
+
+  const normalizedSkillEfficiencyPercent = Math.min(
+    100,
+    Math.max(25, toNumber(skillEfficiency)),
   )
+
   const coreOptions = useMemo<CoreOptions>(
     () => ({
       cards: simulationCards,
-      duration: toInt(duration),
-      burstDps: toNumber(burstDps),
-      sustainedDps: toNumber(sustainedDps),
+      duration: Math.max(0, toInt(duration)),
+      sustainedDps: Math.max(0, toNumber(sustainedDps)),
+      skillEfficiency: normalizedSkillEfficiencyPercent / 100,
       useRandom: isAutoMock ? false : useRandom,
       enhancementLevel: 3,
     }),
     [
-      burstDps,
       duration,
       isAutoMock,
+      normalizedSkillEfficiencyPercent,
       simulationCards,
       sustainedDps,
       useRandom,
     ],
   )
+
   const mockResult = useMemo(() => {
     if (!manualResult) return []
     const detail = buildDamageDetails(
@@ -162,23 +142,11 @@ export function useSimulation() {
     return total ? [total, ...items] : items
   }, [manualResult, mergeSameNameDamage])
 
-  function addDanQing() {
-    setDanQingCards((current) => [
-      ...current,
-      { id: '', level: 6 },
-    ])
-  }
-
   function addLingYun() {
-    setLingYunCards((current) => [
-      ...current,
-      { id: '', level: 1 },
-    ])
-  }
-
-  function deleteDanQing(index: number) {
-    setDanQingCards((current) =>
-      current.filter((_, currentIndex) => currentIndex !== index),
+    setLingYunCards((current) =>
+      current.length >= lingYunList.length
+        ? current
+        : [...current, { id: '', level: 1 }],
     )
   }
 
@@ -188,28 +156,10 @@ export function useSimulation() {
     )
   }
 
-  function changeDanQing(index: number, value: CardId) {
-    setDanQingCards((current) =>
-      current.map((card, currentIndex) =>
-        currentIndex === index ? { ...card, id: value } : card,
-      ),
-    )
-  }
-
   function changeLingYun(index: number, value: CardId) {
     setLingYunCards((current) =>
       current.map((card, currentIndex) =>
         currentIndex === index ? { ...card, id: value } : card,
-      ),
-    )
-  }
-
-  function changeDanQingLevel(index: number, value: string) {
-    setDanQingCards((current) =>
-      current.map((card, currentIndex) =>
-        currentIndex === index
-          ? { ...card, level: toInt(value) }
-          : card,
       ),
     )
   }
@@ -224,18 +174,8 @@ export function useSimulation() {
     )
   }
 
-  function selectDanQingGroup(ids: CardId[]) {
-    setDanQingCards(ids.map((id) => ({ id, level: 6 })))
-  }
-
   function selectLingYunGroup(ids: CardId[]) {
     setLingYunCards(ids.map((id) => ({ id, level: 5 })))
-  }
-
-  function changeAllDanQingLevels(level: number) {
-    setDanQingCards((current) =>
-      current.map((card) => ({ ...card, level })),
-    )
   }
 
   function changeAllLingYunLevels(level: number) {
@@ -244,12 +184,8 @@ export function useSimulation() {
     )
   }
 
-  function getCardList(
-    cards: CardSelection[],
-    id: string,
-    cardsList: CardSelectOption[],
-  ) {
-    const ids = cards.map((card) => card.id)
+  function getLingYunList(id: string, cardsList: CardSelectOption[]) {
+    const ids = lingYunCards.map((card) => card.id)
     return cardsList.filter(
       (card) => card.value === id || !ids.includes(card.value),
     )
@@ -263,38 +199,37 @@ export function useSimulation() {
   function applyAutoMockResult(
     cards: CardOptions[],
     group: CardGroup,
-    upgrade: SkillUpgrade,
+    selectedJianXinShi: ManualJianXinShiSelection,
     level: number,
   ) {
     const nextLingYunCards = cards.map(({ id, level }) => ({
       id,
       level,
     }))
-    const nextCards = [
-      {
-        id: skillCardIds[group],
-        level,
-        ...(level > 0 ? { upgrade } : {}),
-      },
-      ...danQingCards
-        .filter((card): card is CardOptions => card.id !== '')
-        .map(({ id, level }) => ({ id, level })),
+    const nextCards: CardOptions[] = [
+      { id: skillCardIds[group], level: 0 },
+      ...(selectedJianXinShi && level > 0
+        ? [{ id: selectedJianXinShi, level }]
+        : []),
       ...nextLingYunCards,
     ]
     const options: CoreOptions = {
       cards: nextCards,
-      duration: toInt(duration),
-      burstDps: toNumber(burstDps),
-      sustainedDps: toNumber(sustainedDps),
-      useRandom,
+      duration: Math.max(0, toInt(duration)),
+      sustainedDps: Math.max(0, toNumber(sustainedDps)),
+      skillEfficiency: normalizedSkillEfficiencyPercent / 100,
+      useRandom: false,
       useLightMode: false,
       enhancementLevel: 3,
     }
 
     setLingYunCards(nextLingYunCards)
     setSkillGroup(group)
-    setSkillUpgrade(upgrade)
-    setSkillUpgradeLevel(level)
+    setJianXinShi(selectedJianXinShi)
+    if (selectedJianXinShi && level > 0) {
+      setJianXinShiLevel(level)
+    }
+    setUseRandom(false)
     setCurrentTab('mock')
     executeMock(options)
   }
@@ -305,37 +240,28 @@ export function useSimulation() {
     setManualResult({ options, output: core.damage.output() })
   }
 
+  function normalizeSkillEfficiency() {
+    setSkillEfficiency(String(normalizedSkillEfficiencyPercent))
+  }
+
   return {
     basicConfig: {
-      burstDps,
-      setBurstDps,
       sustainedDps,
       setSustainedDps,
+      skillEfficiency,
+      setSkillEfficiency,
+      normalizeSkillEfficiency,
     },
     cardsConfig: {
-      danQingCards,
       lingYunCards,
       simulationCards,
-      addDanQing,
       addLingYun,
-      deleteDanQing,
       deleteLingYun,
-      changeDanQing,
       changeLingYun,
-      changeDanQingLevel,
       changeLingYunLevel,
-      selectDanQingGroup,
       selectLingYunGroup,
-      changeAllDanQingLevels,
       changeAllLingYunLevels,
-      getDanQingList: (
-        id: string,
-        cardsList: CardSelectOption[],
-      ) => getCardList(danQingCards, id, cardsList),
-      getLingYunList: (
-        id: string,
-        cardsList: CardSelectOption[],
-      ) => getCardList(lingYunCards, id, cardsList),
+      getLingYunList,
     },
     simulationConfig: {
       currentTab,
@@ -343,12 +269,12 @@ export function useSimulation() {
       isAutoMock,
       skillGroup,
       setSkillGroup,
-      skillUpgrade,
-      skillUpgradeLevel,
-      autoMockSkillUpgrade,
-      setSkillUpgrade,
-      setSkillUpgradeLevel,
-      setAutoMockSkillUpgrade,
+      jianXinShi,
+      setJianXinShi,
+      jianXinShiLevel,
+      setJianXinShiLevel,
+      autoMockJianXinShi,
+      setAutoMockJianXinShi,
       duration,
       setDuration,
       useRandom,
