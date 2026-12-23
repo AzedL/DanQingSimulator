@@ -243,7 +243,7 @@ describe('Core', () => {
       2,
     )
     expect(thunderCore.damage.output().damageMap['连锁闪电']).toBeCloseTo(
-      64800 * 0.55 * 5,
+      64800 * 5,
       2,
     )
   })

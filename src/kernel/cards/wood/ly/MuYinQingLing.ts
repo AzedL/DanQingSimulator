@@ -28,7 +28,14 @@ export class MuYinQingLing extends Card {
     return this.level >= 5 ? ATTACKS_20S : ATTACKS_10S
   }
 
-  // Note: 苍木激化触发召唤木引青灵当前存在 Bug（Bug #2）无法召唤，本卡仅强化青芜浮生召唤的木引青灵。
+  onActivation() {
+    if (this.level < 1) return
+    getCard<QingWuFuSheng>(
+      this.core,
+      CARD_IDS.qingWuFuSheng,
+    )?.summonSpirits(1)
+  }
+
   onSpiritAttack() {
     if (this.level < 3) return
     getCard<QingWuFuSheng>(

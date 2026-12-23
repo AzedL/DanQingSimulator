@@ -76,9 +76,9 @@ export class QingWuFuSheng extends Card implements SkillCard {
   }
 
   onActivate() {
-    // Note: 木引青灵当前存在无法由苍木激化召唤的 Bug（Bug #2），故此处不召唤木引青灵。
     this._activation.add()
     this._bloom.add()
+    getCard<MuYinQingLing>(this.core, CARD_IDS.muYinQingLing)?.onActivation()
   }
 
   tick() {
@@ -133,7 +133,7 @@ export class QingWuFuSheng extends Card implements SkillCard {
     this.summonSpirits()
   }
 
-  private summonSpirits() {
+  summonSpirits(count = SPIRIT_COUNT) {
     const spiritCard = getCard<MuYinQingLing>(
       this.core,
       CARD_IDS.muYinQingLing,
@@ -144,7 +144,7 @@ export class QingWuFuSheng extends Card implements SkillCard {
 
     for (let attack = 0; attack < attacksPerSpirit; attack++) {
       this.core.queue.enqueue(() => {
-        for (let spirit = 0; spirit < SPIRIT_COUNT; spirit++) {
+        for (let spirit = 0; spirit < count; spirit++) {
           this.core.wood.add(damage, 1, '木引青灵')
           this.core.addLingYunValue(SPIRIT_LING_YUN_VALUE)
           spiritCard?.onSpiritAttack()

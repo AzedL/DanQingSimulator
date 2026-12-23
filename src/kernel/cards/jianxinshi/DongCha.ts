@@ -6,6 +6,8 @@ import { CARD_IDS } from '../cardIds'
 
 const INTERVAL = 15
 const INSIGHT_LAYERS = 3
+const INSIGHT_BOOST_DEFAULT = 0.03
+const INSIGHT_BOOST_LEVEL3 = 0.06
 const BOOST = 0.12
 const BOOST_DURATION = 60
 
@@ -25,7 +27,10 @@ export class DongCha extends Card {
     })
   }
 
-  // Note: 3级效果（每层洞察增伤提升至6%）当前游戏实测失效（Bug #4），暂保持3%/层。
+  get insightBoostPerLayer() {
+    return this.level >= 3 ? INSIGHT_BOOST_LEVEL3 : INSIGHT_BOOST_DEFAULT
+  }
+
   tick() {
     if (this.level >= 1 && this._cooldown.settle()) {
       this.core.damage.addInsight(INSIGHT_LAYERS)

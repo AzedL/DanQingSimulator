@@ -85,11 +85,15 @@ export class Damage {
     const layers = this._insightLayers
     this._insightLayers = 0
 
+    const dongCha = getCard<DongCha>(this._core, CARD_IDS.dongCha)
     if (layers > 0) {
-      getCard<DongCha>(this._core, CARD_IDS.dongCha)?.onInsightConsumed()
+      dongCha?.onInsightConsumed()
     }
 
-    return DEFAULT_DAMAGE_MULTIPLIER + layers * INSIGHT_DAMAGE_BOOST_PER_LAYER
+    const boostPerLayer =
+      dongCha?.insightBoostPerLayer ?? INSIGHT_DAMAGE_BOOST_PER_LAYER
+
+    return DEFAULT_DAMAGE_MULTIPLIER + layers * boostPerLayer
   }
 
   commitTick() {

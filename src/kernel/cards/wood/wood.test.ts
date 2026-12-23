@@ -73,7 +73,7 @@ describe('苍木系 v3', () => {
     expect(count(secondCast, '青芜浮生')).toBe(2)
   })
 
-  it('木引青灵卡的全部效果（37.5% 倍率、3 级减青芜 CD、5 级 20s 攻 9 次）均作用于青芜浮生召唤的木引青灵，且当前激化不召唤', () => {
+  it('木引青灵卡的全部效果作用于青芜浮生与苍木激化召唤的木引青灵（1 级 10s 攻 5 次，5 级 20s 攻 9 次，伤害合并并累加灵蕴值与减 CD）', () => {
     const core = createCore(
       [
         { id: CARD_IDS.qingWuFuSheng, level: 0 },
@@ -99,17 +99,32 @@ describe('苍木系 v3', () => {
     cdCore.exec()
     expect(count(cdCore, '青芜浮生')).toBe(2)
 
-    // 苍木激化当前按实测 Bug 不召唤木引青灵
-    const bugCore = createCore(
+    // 苍木激化召唤 1 只木引青灵：1 级 10s 攻 5 次，5 级 20s 攻 9 次，每次累加 50 灵蕴值
+    const actCore1 = createCore(
+      [
+        { id: CARD_IDS.qingWuFuSheng, level: 0 },
+        { id: CARD_IDS.muYinQingLing, level: 1 },
+      ],
+      0,
+    )
+    actCore1.addLingYunValue(10000)
+    advanceQueue(actCore1, 12)
+    expect(count(actCore1, '木引青灵')).toBe(5)
+    expect(woodDamage(actCore1, '木引青灵')).toBe(7648 * 5)
+    expect(actCore1.lingYunValue).toBe(250)
+
+    const actCore5 = createCore(
       [
         { id: CARD_IDS.qingWuFuSheng, level: 0 },
         { id: CARD_IDS.muYinQingLing, level: 5 },
       ],
       0,
     )
-    bugCore.addLingYunValue(10000)
-    bugCore.queue.process(5)
-    expect(count(bugCore, '木引青灵')).toBe(0)
+    actCore5.addLingYunValue(10000)
+    advanceQueue(actCore5, 20)
+    expect(count(actCore5, '木引青灵')).toBe(9)
+    expect(woodDamage(actCore5, '木引青灵')).toBe(7648 * 2.5 * 9)
+    expect(actCore5.lingYunValue).toBe(450)
   })
 
   it('苍木激化持续 6 秒共 6 跳及 3 次绽放，腐木瘴风 3 级 +20% 与等级倍率乘算，5 级在冲击波后 2/4/6 秒各触发 1 次', () => {
@@ -164,7 +179,7 @@ describe('苍木系 v3', () => {
     expect(core.lingYunValue).toBe(6500)
   })
 
-  it('神木骰 1 级首次第 16 秒触发，3 级在 2/4/6 秒独立触发，5 级第 3 次（第 6 秒）伤害翻 3 倍并触发 10% 催化（实测 880 灵蕴值）', () => {
+  it('神木骰 1 级首次第 16 秒触发，3 级在 2/4/6 秒独立触发，5 级第 3 次（第 6 秒）伤害与灵蕴值均翻 3 倍并触发 10% 催化（2640 灵蕴值）', () => {
     const core1 = createCore([{ id: CARD_IDS.shenMuTou, level: 1 }], 16)
     core1.exec()
     expect(count(core1, '脉冲')).toBe(1)
@@ -175,8 +190,8 @@ describe('苍木系 v3', () => {
     expect(count(core5, '脉冲')).toBe(3)
     // 2次普通(1x) + 1次强化(3x) = 5x
     expect(woodDamage(core5, '脉冲')).toBeCloseTo(48088 * 2.5 * 5, 2)
-    // 800 + 800 + 800*1.1 = 2480
-    expect(core5.lingYunValue).toBeCloseTo(2480)
+    // 800 + 800 + 800*3*1.1 = 4240
+    expect(core5.lingYunValue).toBeCloseTo(4240)
   })
 
   it('裂地崩第 0 秒触发、3 秒后拍出直伤并累加 2000 灵蕴值，3 级回响 1 秒首跳共 15 跳不吃等级倍率，5 级冷却 30 秒', () => {

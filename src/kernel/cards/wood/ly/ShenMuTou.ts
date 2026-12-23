@@ -11,7 +11,7 @@ const OPENING_PULSE_COUNT = 3
 const OPENING_PULSE_INTERVAL = 2
 const LING_YUN_VALUE = 800
 const EMPOWER_CYCLE = 3
-const EMPOWER_DAMAGE_MULTIPLIER = 3
+const EMPOWER_MULTIPLIER = 3
 
 export class ShenMuTou extends Card {
   declare private _damage: number
@@ -52,7 +52,7 @@ export class ShenMuTou extends Card {
     this._pulseCount++
     const empowered =
       this.level >= 5 && this._pulseCount % EMPOWER_CYCLE === 0
-    const multiplier = empowered ? EMPOWER_DAMAGE_MULTIPLIER : 1
+    const multiplier = empowered ? EMPOWER_MULTIPLIER : 1
 
     this.core.wood.add(this._damage * multiplier, 1, '脉冲')
 
@@ -61,8 +61,7 @@ export class ShenMuTou extends Card {
     }
 
     if (this.level >= 3) {
-      // Note: 5 级 3 倍灵蕴值当前实测未生效（Bug #1），仍按基础 800 × 催化（如 1 层为 880）累加。
-      this.core.addLingYunValue(LING_YUN_VALUE)
+      this.core.addLingYunValue(LING_YUN_VALUE * multiplier)
     }
   }
 

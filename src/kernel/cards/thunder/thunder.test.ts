@@ -46,7 +46,7 @@ afterEach(() => {
 })
 
 describe('神雷系 v3', () => {
-  it('雷佑灵光开局预读立刻震击（吃洞察），2/4/6/8/10 秒触发 5 次连锁闪电（实测 55% 伤害，不吃洞察，共 7500 灵蕴值）', () => {
+  it('雷佑灵光开局预读立刻震击（吃洞察），2/4/6/8/10 秒触发 5 次连锁闪电（面板 64800，不吃洞察，共 7500 灵蕴值）', () => {
     const core = createCore(
       [{ id: CARD_IDS.leiYouLingGuang, level: 0 }],
       11,
@@ -60,7 +60,7 @@ describe('神雷系 v3', () => {
     expect(thunderDamage(core, '本体伤害扣减')).toBe(0)
     expect(thunderDamage(core, '雷佑灵光')).toBeCloseTo(216000 * 1.3, 2)
     expect(count(core, '连锁闪电')).toBe(5)
-    expect(thunderDamage(core, '连锁闪电')).toBeCloseTo(64800 * 0.55 * 5, 2)
+    expect(thunderDamage(core, '连锁闪电')).toBeCloseTo(64800 * 5, 2)
     expect(core.lingYunValue).toBe(7500)
   })
 

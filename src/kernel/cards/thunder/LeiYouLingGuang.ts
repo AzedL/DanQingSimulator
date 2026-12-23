@@ -13,8 +13,7 @@ import type { LeiBaoYunYong } from './ly/LeiBaoYunYong'
 import type { LeiTingZhenJi } from './ly/LeiTingZhenJi'
 
 const SHOCK_DAMAGE = 216000
-// Note: 连锁闪电实测仅造成面板 64800 的 55%（35640），为当前游戏内 Bug（Bug #3）。
-const CHAIN_LIGHTNING_DAMAGE = 64800 * 0.55
+const CHAIN_LIGHTNING_DAMAGE = 64800
 const CHAIN_LIGHTNING_COUNT = 5
 const CHAIN_LIGHTNING_INTERVAL = 2
 const CHAIN_LIGHTNING_LING_YUN_VALUE = 1500

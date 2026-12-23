@@ -65,7 +65,7 @@ describe('匠心石 v3', () => {
     expect(core.catalysisLayers).toBe(0)
   })
 
-  it('通用-洞察：首次第 15 秒获得 3 层，消耗时当次技能吃 12%，0 层无 Buff，3 级当前失效仍按 3%/层', () => {
+  it('通用-洞察：首次第 15 秒获得 3 层，消耗时当次技能吃 12%，0 层无 Buff，2 级 3%/层、3 级提升至 6%/层（作用于所有洞察层数）', () => {
     // 第 0 秒 0 层释放不触发 12%
     const core0 = createCore(
       [
@@ -78,18 +78,33 @@ describe('匠心石 v3', () => {
     expect(rawDamage(core0, '灼灼天炎', 'fire')).toBe(167252 * 5 + 325214)
     expect(core0.damage.insightLayers).toBe(3)
 
-    // 手动先加 3 层后释放：吃 3*3% = 1.09（3 级 Bug 失效）× 1.12（2 级）
-    const coreWithInsight = createCore(
+    // 2 级消耗 3 层：吃 3*3% = 1.09 × 1.12（2 级）
+    const coreLevel2 = createCore(
+      [
+        { id: CARD_IDS.zhuoZhuoTianYan, level: 0 },
+        { id: CARD_IDS.dongCha, level: 2 },
+      ],
+      6,
+    )
+    coreLevel2.damage.addInsight(3)
+    coreLevel2.exec()
+    expect(rawDamage(coreLevel2, '灼灼天炎', 'fire')).toBeCloseTo(
+      (167252 * 5 + 325214) * 1.09 * 1.12,
+      2,
+    )
+
+    // 3 级消耗 3 层：吃 3*6% = 1.18 × 1.12（2 级）
+    const coreLevel3 = createCore(
       [
         { id: CARD_IDS.zhuoZhuoTianYan, level: 0 },
         { id: CARD_IDS.dongCha, level: 3 },
       ],
       6,
     )
-    coreWithInsight.damage.addInsight(3)
-    coreWithInsight.exec()
-    expect(rawDamage(coreWithInsight, '灼灼天炎', 'fire')).toBeCloseTo(
-      (167252 * 5 + 325214) * 1.09 * 1.12,
+    coreLevel3.damage.addInsight(3)
+    coreLevel3.exec()
+    expect(rawDamage(coreLevel3, '灼灼天炎', 'fire')).toBeCloseTo(
+      (167252 * 5 + 325214) * 1.18 * 1.12,
       2,
     )
   })
