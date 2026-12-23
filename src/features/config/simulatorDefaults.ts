@@ -32,7 +32,7 @@ export const AUTO_MOCK_MAX_COMBINATIONS = 99999
 export const AUTO_MOCK_TOP_RESULT_COUNT = 20
 export const BASIC_CONFIG_DEFAULTS: BasicConfigDefaults = {
   sustainedDps: '0',
-  skillEfficiency: '25',
+  skillEfficiency: '100',
 }
 
 export const SIMULATION_CONFIG_DEFAULTS: SimulationConfigDefaults = {

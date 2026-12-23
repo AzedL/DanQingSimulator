@@ -195,17 +195,6 @@ function App() {
         }}
       />
 
-      <footer className="mt-2 w-full pb-2 pr-1 text-right">
-        <a
-          href="https://github.com/AzedL/DanQingSimulator"
-          target="_blank"
-          rel="noreferrer"
-          className="text-xs text-slate-500 transition-colors hover:text-teal-700 focus-visible:text-teal-700 focus-visible:outline-none"
-        >
-          by 日暮戈薇@一剑诛仙
-        </a>
-      </footer>
-
       <AutoMockSettingsDialog
         open={autoMockSettingsOpen}
         setOpen={setAutoMockSettingsOpen}
