@@ -4,6 +4,7 @@ import { Card, type SkillCard } from '../Card'
 import { CARD_IDS } from '../cardIds'
 import type { CuiHua } from '../jianxinshi/CuiHua'
 import type { GongMing } from '../jianxinshi/GongMing'
+import type { ShuangXue } from '../jianxinshi/ShuangXue'
 import { deductBaseDamageDuringCast, getCard } from '../shared'
 import type { HanChaoBingYong } from './ly/HanChaoBingYong'
 import type { LinShuangHanYong } from './ly/LinShuangHanYong'
@@ -51,6 +52,7 @@ export class NingBingShuangHua extends Card implements SkillCard {
       1,
       '玄冰激化',
     )
+    getCard<ShuangXue>(this.core, CARD_IDS.shuangXue)?.onIceActivation()
     getCard<LinShuangHanYong>(
       this.core,
       CARD_IDS.linShuangHanYong,

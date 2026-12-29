@@ -10,8 +10,8 @@ const BASE_DAMAGE = 62640
 const DOT_DAMAGE = 13762
 const BASE_COOLDOWN = 30
 const CHARGE_DELAY = 1
-const DOT_TICKS = 5
-const DOT_INTERVAL = 2
+const DOT_TICKS = 10
+const DOT_INTERVAL = 1
 const LING_YUN_VALUE = 2000
 const INSIGHT_LAYERS = 5
 

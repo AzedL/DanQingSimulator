@@ -121,7 +121,7 @@ describe('匠心石 v3', () => {
 
     core.exec()
 
-    // 烈焰突袭 30*0.9 = 27s（t=0, t=27 召唤，t=28 才爆第 2 次 -> 28s 内 1 次自爆 5 跳 DOT）
+    // 烈焰突袭 30*0.9 = 27s（t=0, t=27 召唤，t=28 才爆第 2 次 -> 28s 内 1 次自爆 10 跳 DOT）
     // 裂地崩 30*0.9 = 27s（t=0 -> t=3 直伤，t=27 再次召唤但 t=30 才拍地板）
     expect(count(core, '烈焰突袭')).toBe(1)
     // 本体直伤吃 1 级 1.15，不吃 2 级 1.3
@@ -129,9 +129,9 @@ describe('匠心石 v3', () => {
       62640 * 1.75 * 1.15,
       2,
     )
-    // 3 级持续伤害吃 1 级 1.15 且吃 2 级 1.3
+    // 3 级持续伤害 10 跳（t=2..11）均在 15s 唤灵1窗口内，吃 1 级 1.15 且吃 2 级 1.3
     expect(rawDamage(core, '烈焰突袭-3级', 'fire')).toBeCloseTo(
-      13762 * 5 * 1.15 * 1.3,
+      13762 * 10 * 1.15 * 1.3,
       2,
     )
     expect(rawDamage(core, '裂地崩', 'wood')).toBeCloseTo(
@@ -227,7 +227,7 @@ describe('匠心石 v3', () => {
     )
   })
 
-  it('玄冰-霜雪：1 级不触发（Bug #6），2 级冰增强 +12%，3 级寒冰风暴自身含第 0 秒首跳均吃 15% 增伤', () => {
+  it('玄冰-霜雪：1 级激化触发小型寒冰风暴（4 跳 30% 伤害、不累加灵蕴、不带按 1 级、5 级碎裂不乘 30%），2 级冰增强 +12%，3 级风暴自身均吃 15%', () => {
     const core = createCore(
       [
         { id: CARD_IDS.ningBingShuangHua, level: 0 },
@@ -244,6 +244,51 @@ describe('匠心石 v3', () => {
       15370 * 7 * 1.15,
       2,
     )
+
+    // 不携带寒冰风暴卡：按 1 级计算，4 跳 30% 伤害，不触发碎裂、不累积灵蕴值，且 3 级挂载 +15% 增伤
+    const miniWithoutCard = createCore(
+      [
+        { id: CARD_IDS.ningBingShuangHua, level: 0 },
+        { id: CARD_IDS.shuangXue, level: 3 },
+      ],
+      0,
+    )
+    miniWithoutCard.addLingYunValue(10000)
+    miniWithoutCard.queue.process(3)
+    expect(count(miniWithoutCard, '寒冰风暴')).toBe(4)
+    expect(count(miniWithoutCard, '寒冰风暴-5级')).toBe(0)
+    expect(rawDamage(miniWithoutCard, '寒冰风暴', 'ice', 0.12)).toBeCloseTo(
+      15370 * 0.3 * 4 * 1.15,
+      2,
+    )
+    expect(rawDamage(miniWithoutCard, '玄冰激化·冻结', 'ice', 0.12)).toBeCloseTo(
+      135327 * 1.15,
+      2,
+    )
+    expect(miniWithoutCard.lingYunValue).toBe(0)
+
+    // 携带 5 级寒冰风暴卡：4 跳按 5 级 30% 伤害，碎裂照常触发且不乘 30%，仍不累积灵蕴值
+    const miniWithLv5 = createCore(
+      [
+        { id: CARD_IDS.ningBingShuangHua, level: 0 },
+        { id: CARD_IDS.hanBingFengBao, level: 5 },
+        { id: CARD_IDS.shuangXue, level: 3 },
+      ],
+      0,
+    )
+    miniWithLv5.addLingYunValue(10000)
+    miniWithLv5.queue.process(3)
+    expect(count(miniWithLv5, '寒冰风暴')).toBe(4)
+    expect(rawDamage(miniWithLv5, '寒冰风暴', 'ice', 0.12)).toBeCloseTo(
+      15370 * 2.5 * 0.3 * 4 * 1.15,
+      2,
+    )
+    expect(count(miniWithLv5, '寒冰风暴-5级')).toBeCloseTo(2)
+    expect(rawDamage(miniWithLv5, '寒冰风暴-5级', 'ice', 0.12)).toBeCloseTo(
+      54509 * 2 * 1.15,
+      2,
+    )
+    expect(miniWithLv5.lingYunValue).toBe(0)
   })
 
   it('苍木-绽放：1 级仅加成碧藤直伤 +30%（乘算），2 级木增强 +10%，3 级每次腐木瘴风触发 28777 苍木·绽放并减青芜 CD 0.5 秒', () => {

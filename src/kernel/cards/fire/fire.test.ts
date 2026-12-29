@@ -81,15 +81,15 @@ describe('天火系 v3', () => {
     expect(fireDamage(core, '天火激化')).toBe(93628 * 10)
   })
 
-  it('烈焰突袭第 0 秒触发、1 秒后自爆，3 级 10 秒每 2 秒 1 跳共 5 跳不吃等级倍率，5 级累加 2000 灵蕴值与 5 层洞察', () => {
+  it('烈焰突袭第 0 秒触发、1 秒后自爆，3 级 10 秒每 1 秒 1 跳共 10 跳不吃等级倍率，5 级累加 2000 灵蕴值与 5 层洞察', () => {
     const core = createCore([{ id: CARD_IDS.lieYanTuXi, level: 5 }], 12)
 
     core.exec()
 
     expect(count(core, '烈焰突袭')).toBe(1)
     expect(fireDamage(core, '烈焰突袭')).toBe(62640 * 2.5)
-    expect(count(core, '烈焰突袭-3级')).toBe(5)
-    expect(fireDamage(core, '烈焰突袭-3级')).toBe(13762 * 5)
+    expect(count(core, '烈焰突袭-3级')).toBe(10)
+    expect(fireDamage(core, '烈焰突袭-3级')).toBe(13762 * 10)
     expect(core.lingYunValue).toBe(2000)
     expect(core.damage.insightLayers).toBe(5)
   })

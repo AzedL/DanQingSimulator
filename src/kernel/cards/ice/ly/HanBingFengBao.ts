@@ -12,6 +12,39 @@ const SHATTER_DAMAGE = 54509
 const SHATTER_PROBABILITY = 0.5
 const COOLDOWN = 40
 const LING_YUN_VALUE_PER_TICK = 300
+const MINI_STORM_DURATION = 3
+const MINI_STORM_DAMAGE_SCALE = 0.3
+
+export function triggerMiniHanBingFengBao(core: Core) {
+  const stormCard = getCard<HanBingFengBao>(core, CARD_IDS.hanBingFengBao)
+  const level = stormCard?.level ?? 1
+  const damage = BASE_DAMAGE * MULTIPLIER[level] * MINI_STORM_DAMAGE_SCALE
+
+  getCard<ShuangXue>(core, CARD_IDS.shuangXue)?.onStormTrigger()
+
+  const settleMiniTick = () => {
+    core.ice.add(damage, 1, '寒冰风暴')
+
+    if (level >= 5) {
+      const shatterCount = handleProbability(
+        SHATTER_PROBABILITY,
+        core.coreOptions.useRandom,
+      )
+      if (shatterCount) {
+        core.ice.add(
+          SHATTER_DAMAGE * shatterCount,
+          shatterCount,
+          '寒冰风暴',
+          '5级',
+        )
+      }
+    }
+  }
+
+  // 第 0 秒首跳，之后每秒 1 跳，持续 3 秒共 4 跳（0/1/2/3 秒），不累积灵蕴值
+  settleMiniTick()
+  enqueueRepeated(core, MINI_STORM_DURATION, 1, settleMiniTick)
+}
 
 export class HanBingFengBao extends Card {
   declare private _damage: number

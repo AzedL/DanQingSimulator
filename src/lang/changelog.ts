@@ -1,6 +1,10 @@
-export const updatedAt = '2026-12-23'
+export const updatedAt = '2026-12-28'
 
 export const changelog = [
+  {
+    date: '2026-12-28',
+    changes: ['更新：玄冰霜雪1级不生效的问题。', '更新：烈焰突袭3级持续伤害丢失的问题。'],
+  },
   {
     date: '2026-12-23',
     changes: [
